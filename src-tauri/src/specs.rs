@@ -1,0 +1,297 @@
+//! Hardware summary and battery health. Deliberately leaves out computer and user names,
+//! because people paste this into chats.
+
+use serde::Serialize;
+use sysinfo::{CpuRefreshKind, Disks, MemoryRefreshKind, RefreshKind, System};
+
+#[derive(Serialize, Debug)]
+pub struct Battery {
+    /// capacity when new and now, in mWh
+    design: u64,
+    full: u64,
+}
+
+#[derive(Serialize, Debug)]
+pub struct Drive {
+    mount: String,
+    /// "SSD", "HDD" or empty when Windows doesn't say
+    kind: &'static str,
+    total: u64,
+}
+
+#[derive(Serialize, Debug, Default)]
+pub struct Ram {
+    /// "DDR4" and so on, empty when unknown
+    kind: &'static str,
+    /// MT/s, 0 when unknown
+    speed: u16,
+    used_slots: usize,
+    slots: usize,
+}
+
+#[derive(Serialize, Debug)]
+pub struct Specs {
+    board: String,
+    bios: String,
+    ghz: f64,
+    ram: Ram,
+    screens: Vec<String>,
+    drives: Vec<Drive>,
+    model: String,
+    os: String,
+    cpu: String,
+    cores: usize,
+    threads: usize,
+    memory: u64,
+    graphics: Vec<String>,
+    storage: u64,
+    battery: Option<Battery>,
+}
+
+#[cfg(windows)]
+fn graphics() -> Vec<String> {
+    use winreg::enums::HKEY_LOCAL_MACHINE;
+    use winreg::RegKey;
+    let class = r"SYSTEM\CurrentControlSet\Control\Class\{4d36e968-e325-11ce-bfc1-08002be10318}";
+    let Ok(key) = RegKey::predef(HKEY_LOCAL_MACHINE).open_subkey(class) else {
+        return Vec::new();
+    };
+    let mut out: Vec<String> = key
+        .enum_keys()
+        .flatten()
+        .filter(|n| n.chars().all(|c| c.is_ascii_digit()))
+        .filter_map(|n| {
+            let adapter = key.open_subkey(n).ok()?;
+            let name: String = adapter.get_value("DriverDesc").ok()?;
+            match adapter.get_value::<u64, _>("HardwareInformation.qwMemorySize") {
+                Ok(bytes) if bytes >= 1 << 30 => Some(format!("{name} ({} GB)", (bytes + (1 << 29)) >> 30)),
+                _ => Some(name),
+            }
+        })
+        .collect();
+    out.sort();
+    out.dedup();
+    out
+}
+
+#[cfg(windows)]
+fn model() -> String {
+    use winreg::enums::HKEY_LOCAL_MACHINE;
+    use winreg::RegKey;
+    let Ok(key) = RegKey::predef(HKEY_LOCAL_MACHINE).open_subkey(r"HARDWARE\DESCRIPTION\System\BIOS") else {
+        return String::new();
+    };
+    let read = |name: &str| key.get_value::<String, _>(name).unwrap_or_default();
+    let (maker, product) = (read("SystemManufacturer"), read("SystemProductName"));
+    // custom-built PCs report placeholders here; the board name is more useful then
+    if product.is_empty() || product.contains("System Product") || product.contains("O.E.M") {
+        format!("{} {}", read("BaseBoardManufacturer"), read("BaseBoardProduct"))
+    } else {
+        format!("{maker} {product}")
+    }
+}
+
+#[cfg(windows)]
+fn bios_value(name: &str) -> String {
+    use winreg::enums::HKEY_LOCAL_MACHINE;
+    use winreg::RegKey;
+    RegKey::predef(HKEY_LOCAL_MACHINE)
+        .open_subkey(r"HARDWARE\DESCRIPTION\System\BIOS")
+        .and_then(|k| k.get_value::<String, _>(name))
+        .unwrap_or_default()
+        .trim()
+        .to_string()
+}
+
+/// Reads the memory sticks (type 17 records) out of the SMBIOS table. Serial numbers are skipped.
+fn parse_ram(table: &[u8]) -> Ram {
+    let mut ram = Ram::default();
+    let mut at = 0;
+    while at + 4 <= table.len() {
+        let (kind, len) = (table[at], table[at + 1] as usize);
+        if len < 4 || at + len > table.len() || kind == 127 {
+            break;
+        }
+        let record = &table[at..at + len];
+        let word = |o: usize| record.get(o..o + 2).map_or(0, |b| u16::from_le_bytes([b[0], b[1]]));
+        if kind == 17 {
+            ram.slots += 1;
+            if word(0x0C) != 0 {
+                ram.used_slots += 1;
+                ram.kind = match record.get(0x12) {
+                    Some(0x18) => "DDR3",
+                    Some(0x1A) => "DDR4",
+                    Some(0x1E) => "LPDDR4",
+                    Some(0x22) => "DDR5",
+                    Some(0x23) => "LPDDR5",
+                    _ => "",
+                };
+                // configured speed, falling back to the rated one
+                ram.speed = if word(0x20) != 0 { word(0x20) } else { word(0x15) };
+            }
+        }
+        // text strings follow each record and end with a double zero
+        at += len;
+        while at + 1 < table.len() && (table[at] != 0 || table[at + 1] != 0) {
+            at += 1;
+        }
+        at += 2;
+    }
+    ram
+}
+
+#[cfg(windows)]
+fn ram() -> Ram {
+    use windows_sys::Win32::System::SystemInformation::GetSystemFirmwareTable;
+    const SMBIOS: u32 = u32::from_be_bytes(*b"RSMB");
+    let size = unsafe { GetSystemFirmwareTable(SMBIOS, 0, std::ptr::null_mut(), 0) };
+    let mut buffer = vec![0u8; size as usize];
+    let got = unsafe { GetSystemFirmwareTable(SMBIOS, 0, buffer.as_mut_ptr(), size) };
+    // the first 8 bytes are a header before the records
+    if got == 0 || got > size || got < 8 {
+        return Ram::default();
+    }
+    parse_ram(&buffer[8..got as usize])
+}
+
+#[cfg(windows)]
+fn screens() -> Vec<String> {
+    use windows_sys::Win32::Graphics::Gdi::{EnumDisplayDevicesW, EnumDisplaySettingsW, DEVMODEW, DISPLAY_DEVICEW, ENUM_CURRENT_SETTINGS};
+    const ON_DESKTOP: u32 = 1;
+    let mut out = Vec::new();
+    for index in 0.. {
+        let mut device: DISPLAY_DEVICEW = unsafe { std::mem::zeroed() };
+        device.cb = std::mem::size_of::<DISPLAY_DEVICEW>() as u32;
+        if unsafe { EnumDisplayDevicesW(std::ptr::null(), index, &mut device, 0) } == 0 {
+            break;
+        }
+        if device.StateFlags & ON_DESKTOP == 0 {
+            continue;
+        }
+        let mut mode: DEVMODEW = unsafe { std::mem::zeroed() };
+        mode.dmSize = std::mem::size_of::<DEVMODEW>() as u16;
+        if unsafe { EnumDisplaySettingsW(device.DeviceName.as_ptr(), ENUM_CURRENT_SETTINGS, &mut mode) } != 0 {
+            out.push(format!("{} × {} at {} Hz", mode.dmPelsWidth, mode.dmPelsHeight, mode.dmDisplayFrequency));
+        }
+    }
+    out
+}
+
+/// First number inside `<tag>…</tag>`.
+fn tag(xml: &str, name: &str) -> Option<u64> {
+    let start = xml.find(&format!("<{name}>"))? + name.len() + 2;
+    let end = start + xml[start..].find('<')?;
+    xml[start..end].trim().parse().ok()
+}
+
+#[cfg(windows)]
+fn battery() -> Option<Battery> {
+    use std::os::windows::process::CommandExt;
+    const NO_WINDOW: u32 = 0x0800_0000;
+    let path = std::env::temp_dir().join(format!("nova-battery-{}.xml", std::process::id()));
+    let status = std::process::Command::new("powercfg")
+        .args(["/batteryreport", "/xml", "/output"])
+        .arg(&path)
+        .creation_flags(NO_WINDOW)
+        .output()
+        .ok()?
+        .status;
+    let xml = std::fs::read_to_string(&path).ok();
+    let _ = std::fs::remove_file(&path);
+    let xml = xml.filter(|_| status.success())?;
+    let (design, full) = (tag(&xml, "DesignCapacity")?, tag(&xml, "FullChargeCapacity")?);
+    (design > 0 && full > 0).then_some(Battery { design, full })
+}
+
+#[cfg(not(windows))]
+fn graphics() -> Vec<String> {
+    Vec::new()
+}
+#[cfg(not(windows))]
+fn model() -> String {
+    String::new()
+}
+#[cfg(not(windows))]
+fn bios_value(_: &str) -> String {
+    String::new()
+}
+#[cfg(not(windows))]
+fn ram() -> Ram {
+    Ram::default()
+}
+#[cfg(not(windows))]
+fn screens() -> Vec<String> {
+    Vec::new()
+}
+#[cfg(not(windows))]
+fn battery() -> Option<Battery> {
+    None
+}
+
+#[tauri::command(async)]
+pub fn specs() -> Specs {
+    let sys = System::new_with_specifics(
+        RefreshKind::nothing()
+            .with_cpu(CpuRefreshKind::everything())
+            .with_memory(MemoryRefreshKind::everything()),
+    );
+    let disks = Disks::new_with_refreshed_list();
+    Specs {
+        board: format!("{} {}", bios_value("BaseBoardManufacturer"), bios_value("BaseBoardProduct")).trim().to_string(),
+        bios: format!("{} {}", bios_value("BIOSVersion"), bios_value("BIOSReleaseDate")).trim().to_string(),
+        ghz: sys.cpus().first().map_or(0.0, |c| c.frequency() as f64 / 1000.0),
+        ram: ram(),
+        screens: screens(),
+        drives: disks
+            .iter()
+            .map(|d| Drive {
+                mount: d.mount_point().to_string_lossy().into_owned(),
+                kind: match d.kind() {
+                    sysinfo::DiskKind::SSD => "SSD",
+                    sysinfo::DiskKind::HDD => "HDD",
+                    _ => "",
+                },
+                total: d.total_space(),
+            })
+            .collect(),
+        model: model().trim().to_string(),
+        os: System::long_os_version().unwrap_or_default(),
+        cpu: sys.cpus().first().map(|c| c.brand().trim().to_string()).unwrap_or_default(),
+        cores: sys.physical_core_count().unwrap_or(0),
+        threads: sys.cpus().len(),
+        memory: sys.total_memory(),
+        graphics: graphics(),
+        storage: disks.iter().map(|d| d.total_space()).sum(),
+        battery: battery(),
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    #[test]
+    fn reads_this_pc() {
+        let s = super::specs();
+        println!("{s:?}");
+        assert!(!s.cpu.is_empty() && s.memory > 0);
+    }
+
+    #[test]
+    fn parses_memory_sticks() {
+        let mut stick = vec![0u8; 0x22];
+        (stick[0], stick[1], stick[0x0D], stick[0x12]) = (17, 0x22, 0x40, 0x1A);
+        stick[0x20..0x22].copy_from_slice(&3200u16.to_le_bytes());
+        let mut empty = vec![0u8; 0x22];
+        (empty[0], empty[1]) = (17, 0x22);
+        let table = [stick, vec![0, 0], empty, vec![0, 0]].concat();
+        let ram = super::parse_ram(&table);
+        assert_eq!((ram.kind, ram.speed, ram.used_slots, ram.slots), ("DDR4", 3200, 1, 2));
+    }
+
+    #[test]
+    fn parses_battery_numbers() {
+        let xml = "<Battery><DesignCapacity>50000</DesignCapacity><FullChargeCapacity>41000</FullChargeCapacity></Battery>";
+        assert_eq!(super::tag(xml, "DesignCapacity"), Some(50000));
+        assert_eq!(super::tag(xml, "FullChargeCapacity"), Some(41000));
+        assert_eq!(super::tag(xml, "Missing"), None);
+    }
+}

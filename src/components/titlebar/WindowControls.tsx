@@ -9,20 +9,20 @@ type Props = Pick<AppWindow, "maximized" | "minimize" | "toggleMaximize" | "clos
  */
 export default function WindowControls({ maximized, minimize, toggleMaximize, close }: Props) {
   return (
-    <div className="wc" role="group" aria-label="Window controls">
-      <button type="button" className="wc-btn" onClick={minimize} aria-label="Minimize" title="Minimize">
+    <div className="wc" role="group" aria-label="window controls">
+      <button type="button" className="wc-btn" onClick={minimize} aria-label="minimize" title="minimize">
         <MinimizeIcon />
       </button>
       <button
         type="button"
         className="wc-btn"
         onClick={toggleMaximize}
-        aria-label={maximized ? "Restore" : "Maximize"}
-        title={maximized ? "Restore" : "Maximize"}
+        aria-label={maximized ? "restore" : "maximize"}
+        title={maximized ? "restore" : "maximize"}
       >
         {maximized ? <RestoreIcon /> : <MaximizeIcon />}
       </button>
-      <button type="button" className="wc-btn wc-close" onClick={close} aria-label="Close" title="Close">
+      <button type="button" className="wc-btn wc-close" onClick={close} aria-label="close" title="close">
         <CloseIcon />
       </button>
     </div>

@@ -19,7 +19,7 @@ export default function Processes({ sample }: { sample: Sample | null }) {
     setConfirm(null);
     try {
       await call("end_process", { pid: p.pid, name: p.name });
-      setMessage(`Ended ${p.name}.`);
+      setMessage(`ended ${p.name}`);
     } catch (e) {
       setMessage(String(e));
     }
@@ -36,7 +36,7 @@ export default function Processes({ sample }: { sample: Sample | null }) {
   return (
     <>
       <div className="toolbar">
-        <input type="search" placeholder="Search by name or ID" aria-label="Search processes" value={query} onChange={(e) => setQuery(e.target.value)} />
+        <input type="search" placeholder="search by name or ID" aria-label="search processes" value={query} onChange={(e) => setQuery(e.target.value)} />
         <span className="muted">{rows.length} processes</span>
       </div>
 
@@ -44,14 +44,14 @@ export default function Processes({ sample }: { sample: Sample | null }) {
         <div className="notice warn" role="alertdialog">
           <div>
             <strong>
-              End {confirm.name} (ID {confirm.pid})?
+              end {confirm.name} (ID {confirm.pid})?
             </strong>
-            <div className="muted">Unsaved work in it will be lost. Ending a Windows component can make the PC unstable.</div>
+            <div className="muted">unsaved work in it will be lost. ending a windows component can make the pc unstable</div>
           </div>
           <button className="danger" onClick={() => end(confirm)}>
-            End process
+            end process
           </button>
-          <button onClick={() => setConfirm(null)}>Cancel</button>
+          <button onClick={() => setConfirm(null)}>cancel</button>
         </div>
       )}
       {message && <p role="status">{message}</p>}
@@ -59,10 +59,10 @@ export default function Processes({ sample }: { sample: Sample | null }) {
       <table>
         <thead>
           <tr>
-            {head("name", "Name")}
+            {head("name", "name")}
             {head("pid", "ID", true)}
-            {head("cpu", "Processor", true)}
-            {head("memory", "Memory", true)}
+            {head("cpu", "processor", true)}
+            {head("memory", "memory", true)}
             <th />
           </tr>
         </thead>
@@ -81,7 +81,7 @@ export default function Processes({ sample }: { sample: Sample | null }) {
                     setConfirm(p);
                   }}
                 >
-                  End
+                  end
                 </button>
               </td>
             </tr>

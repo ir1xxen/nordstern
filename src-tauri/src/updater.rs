@@ -135,6 +135,8 @@ pub async fn check_update() -> Result<Status, String> {
 pub fn restart_app(app: tauri::AppHandle) -> Result<(), String> {
     let exe = EXE.get().ok_or("executable path unknown")?;
     std::process::Command::new(exe).spawn().map_err(|e| e.to_string())?;
+    // let the new copy start instead of being handed back to this one
+    tauri_plugin_single_instance::destroy(&app);
     app.exit(0);
     Ok(())
 }

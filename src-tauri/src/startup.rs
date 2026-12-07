@@ -1,4 +1,4 @@
-//! "Start with Windows" via the current user's Run key (no administrator rights needed).
+//! "start with windows" via the current user's Run key (no administrator rights needed).
 
 #[cfg(windows)]
 mod imp {
@@ -42,7 +42,7 @@ mod imp {
         false
     }
     pub fn set(_: bool) -> Result<(), String> {
-        Err("Only available on Windows.".into())
+        Err("only available on windows".into())
     }
 }
 

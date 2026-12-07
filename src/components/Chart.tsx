@@ -1,8 +1,7 @@
 /** Small filled line chart. `null` values leave a gap (a failed connection test). */
-export default function Chart({ values, max, label }: { values: (number | null)[]; max?: number; label: string }) {
+export default function Chart({ values, max, label, slots = 90 }: { values: (number | null)[]; max?: number; label: string; slots?: number }) {
   const W = 300;
   const H = 64;
-  const slots = 90;
   const top = max ?? Math.max(1, ...values.map((v) => v ?? 0)) * 1.15;
   const x = (i: number) => ((slots - values.length + i) / (slots - 1)) * W;
   const y = (v: number) => H - 1 - (Math.min(v, top) / top) * (H - 2);

@@ -1,9 +1,9 @@
 import { useEffect, useState } from "react";
 import type { Updater } from "../hooks/useUpdater";
 import { call } from "../lib/api";
-import type { Theme } from "../lib/theme";
+import { ACCENTS, type Look, type Theme } from "../lib/theme";
 
-export default function Settings({ theme, setTheme, updater }: { theme: Theme; setTheme: (t: Theme) => void; updater: Updater }) {
+export default function Settings({ look, setLook, updater }: { look: Look; setLook: (l: Look) => void; updater: Updater }) {
   const [startup, setStartup] = useState(false);
   const [error, setError] = useState("");
 
@@ -23,58 +23,84 @@ export default function Settings({ theme, setTheme, updater }: { theme: Theme; s
 
   const { status } = updater;
   const updateText = updater.checking
-    ? "Checking…"
+    ? "checking…"
     : updater.error
-      ? `Could not check: ${updater.error}`
+      ? `could not check: ${updater.error}`
       : status?.state === "ready"
-        ? `Version ${status.version} is ready.`
+        ? `version ${status.version} is ready`
         : status?.state === "current"
-          ? "You have the latest version."
+          ? "you have the latest version"
           : status?.state === "disabled"
-            ? "Updates are not set up in this build."
+            ? "updates are not set up in this build"
             : "";
 
   return (
     <>
       <section className="card">
-        <h2>Appearance</h2>
-        <div className="toolbar" role="radiogroup" aria-label="Theme">
+        <h2>appearance</h2>
+        <div className="toolbar" role="radiogroup" aria-label="theme">
           {(["system", "light", "dark"] as Theme[]).map((t) => (
             <label key={t}>
-              <input type="radio" name="theme" checked={theme === t} onChange={() => setTheme(t)} />
-              {t === "system" ? "Match Windows" : t === "light" ? "Light" : "Dark"}
+              <input type="radio" name="theme" checked={look.theme === t} onChange={() => setLook({ ...look, theme: t })} />
+              {t === "system" ? "match windows" : t === "light" ? "light" : "dark"}
             </label>
           ))}
         </div>
+        <h2 className="gap">color</h2>
+        <div className="swatches" role="radiogroup" aria-label="color">
+          {ACCENTS.map((a) => (
+            <button key={a} data-c={a} role="radio" aria-checked={look.accent === a} aria-label={a} title={a} onClick={() => setLook({ ...look, accent: a })} />
+          ))}
+          <input
+            type="color"
+            role="radio"
+            aria-checked={look.accent === "custom"}
+            aria-label="pick your own"
+            title="pick your own"
+            value={look.custom}
+            onClick={() => setLook({ ...look, accent: "custom" })}
+            onChange={(e) => setLook({ ...look, accent: "custom", custom: e.target.value })}
+          />
+        </div>
+        <label className="gap">
+          <input type="checkbox" checked={look.effects} onChange={(e) => setLook({ ...look, effects: e.target.checked })} />
+          little animations
+        </label>
       </section>
 
       <section className="card">
-        <h2>Startup</h2>
+        <h2>startup and tray</h2>
         <label>
           <input type="checkbox" checked={startup} onChange={(e) => toggle(e.target.checked)} />
-          Start with Windows
+          start with windows
         </label>
-        <p className="muted">If you move the app to another folder, turn this on again.</p>
+        <p className="muted">if you move the app to another folder, turn this on again</p>
+        <label className="gap">
+          <input type="checkbox" checked={look.tray} onChange={(e) => setLook({ ...look, tray: e.target.checked })} />
+          keep running by the clock when closed
+        </label>
+        <p className="muted">you'll get a notification if a drive or your memory is nearly full. right-click the tray icon to quit</p>
         {error && <p role="alert">{error}</p>}
       </section>
 
       <section className="card">
-        <h2>Updates</h2>
+        <h2>updates</h2>
         <p>
-          Version {__APP_VERSION__}. {updateText}
+          version {__APP_VERSION__}
+          {updateText && `. ${updateText}`}
         </p>
         <div className="toolbar">
           <button onClick={updater.check} disabled={updater.checking}>
-            Check for updates
+            check for updates
           </button>
-          {status?.state === "ready" && <button onClick={updater.restart}>Restart now</button>}
+          {status?.state === "ready" && <button onClick={updater.restart}>restart now</button>}
         </div>
       </section>
 
       <section className="card">
-        <h2>What goes over the internet</h2>
+        <h2>what goes over the internet</h2>
         <p className="muted">
-          A connection test to 1.1.1.1 (Cloudflare) every few seconds, and a check for updates on GitHub. Nothing about your PC is sent in either.
+          a connection test to 1.1.1.1 (Cloudflare) every few seconds, a check for updates on GitHub, test data to Cloudflare when you run a speed test, and connections to Amazon servers when you test ping. none of it includes anything about your pc
         </p>
       </section>
     </>

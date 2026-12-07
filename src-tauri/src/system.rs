@@ -111,19 +111,19 @@ pub fn sample(probe: tauri::State<'_, Mutex<Probe>>) -> Result<Sample, String> {
 #[tauri::command(async)]
 pub fn end_process(pid: u32, name: String) -> Result<(), String> {
     if pid <= 4 || pid == std::process::id() {
-        return Err("This process can't be ended from here.".into());
+        return Err("this process can't be ended from here".into());
     }
     let target = Pid::from_u32(pid);
     let mut sys = System::new();
     sys.refresh_processes(ProcessesToUpdate::Some(&[target]), true);
-    let process = sys.process(target).ok_or("That process has already closed.")?;
+    let process = sys.process(target).ok_or("that process has already closed")?;
     if process.name().to_string_lossy() != name {
-        return Err("That process has already closed.".into());
+        return Err("that process has already closed".into());
     }
     if process.kill() {
         Ok(())
     } else {
-        Err(format!("Windows refused to end {name}. It may need administrator rights."))
+        Err(format!("windows refused to end {name}. it may need administrator rights"))
     }
 }
 

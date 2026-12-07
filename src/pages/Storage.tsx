@@ -44,11 +44,11 @@ export default function Storage({ sample }: { sample: Sample | null }) {
   return (
     <>
       <div className="toolbar">
-        <span>Measure:</span>
-        {home && <button onClick={() => run(home)}>My user folder</button>}
+        <span>measure:</span>
+        {home && <button onClick={() => run(home)}>my user folder</button>}
         {sample?.disks.map((d) => (
           <button key={d.mount} onClick={() => run(d.mount)}>
-            Drive {d.mount}
+            drive {d.mount}
           </button>
         ))}
       </div>
@@ -56,19 +56,19 @@ export default function Storage({ sample }: { sample: Sample | null }) {
       {busy && (
         <div className="notice">
           <div>
-            Measuring {busy}. A whole drive can take several minutes.
+            measuring {busy}. a whole drive can take several minutes
           </div>
-          <button onClick={stop}>Stop</button>
+          <button onClick={stop}>stop</button>
         </div>
       )}
       {error && <p role="alert">{error}</p>}
-      {!scan && !busy && <p className="muted">Pick a folder or drive to see what is using the space. Nothing is changed or deleted.</p>}
+      {!scan && !busy && <p className="muted">pick a folder or drive to see what is using the space. nothing is changed or deleted</p>}
 
       {scan && (
         <>
           <div className="toolbar">
-            {parent && <button onClick={() => run(parent)}>Up one level</button>}
-            <button onClick={() => call("open_folder", { path: scan.path }).catch((e) => setError(String(e)))}>Open in Explorer</button>
+            {parent && <button onClick={() => run(parent)}>up one level</button>}
+            <button onClick={() => call("open_folder", { path: scan.path }).catch((e) => setError(String(e)))}>open in explorer</button>
             <span>
               <strong>{scan.path}</strong> <span className="muted">{bytes(scan.total)}</span>
             </span>
@@ -76,9 +76,9 @@ export default function Storage({ sample }: { sample: Sample | null }) {
           <table>
             <thead>
               <tr>
-                <th>Name</th>
-                <th className="num">Size</th>
-                <th className="share">Share</th>
+                <th>name</th>
+                <th className="num">size</th>
+                <th className="share">share</th>
               </tr>
             </thead>
             <tbody>
@@ -101,7 +101,7 @@ export default function Storage({ sample }: { sample: Sample | null }) {
               ))}
             </tbody>
           </table>
-          {scan.skipped > 0 && <p className="muted">{scan.skipped} folders could not be read, so the total is lower than the real one.</p>}
+          {scan.skipped > 0 && <p className="muted">{scan.skipped} folders could not be read, so the total is lower than the real one</p>}
         </>
       )}
     </>

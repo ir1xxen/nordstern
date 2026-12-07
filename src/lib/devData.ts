@@ -39,6 +39,42 @@ export function fake(command: string, args?: Record<string, unknown>): unknown {
       }));
       return { path, entries, total: entries.reduce((s, e) => s + e.size, 0), skipped: 2 };
     }
+    case "speed_down":
+      return r(200, 500);
+    case "speed_up":
+      return r(20, 90);
+    case "startup_items":
+      return [
+        { source: "user", name: "Discord", command: "C:\Apps\Discord\Update.exe --processStart Discord.exe", enabled: true, editable: true },
+        { source: "user", name: "Spotify", command: "C:\Apps\Spotify\Spotify.exe", enabled: false, editable: true },
+        { source: "machine", name: "SecurityHealth", command: "%windir%\system32\SecurityHealthSystray.exe", enabled: true, editable: false },
+      ];
+    case "specs":
+      return { board: "Example Board", bios: "1.20 01/15/2026", ghz: 3.4, ram: { kind: "DDR5", speed: 5600, used_slots: 2, slots: 4 }, screens: ["2560 × 1440 at 165 Hz", "1920 × 1080 at 60 Hz"], drives: [{ mount: "C:\\", kind: "SSD", total: 953 * GB }], model: "Example Laptop 14", os: "Windows 11 Home", cpu: "Example CPU", cores: 8, threads: 16, memory: 16 * GB, graphics: ["Example Graphics"], storage: 953 * GB, battery: { design: 60000, full: 51000 } };
+    case "checkup":
+      return {
+        drives: [{ name: "Example SSD 1TB", kind: "SSD", health: "Healthy" }],
+        restart: false,
+        updates: 2,
+        antivirus: [{ name: "Windows Defender", on: true }],
+        bluescreens: [],
+        shutdowns: [Date.now() - 3 * 86400_000],
+        crashes: [{ at: Date.now() - 86400_000, app: "example.exe", froze: false }],
+      };
+    case "ping_region":
+      return { ms: Math.round(r(20, 200)), jitter: Math.round(r(1, 6)), failed: 0 };
+    case "gpu_temps":
+      return [{ name: "Example Graphics", celsius: Math.round(r(42, 48)) }];
+    case "wifi":
+      return { name: "Example network", signal: 82, channel: 36, mbps: 866 };
+    case "wifi_password":
+      return "example-password";
+    case "installed_apps":
+      return [
+        { name: "Example Game", publisher: "Example Studio", size: 64 * GB },
+        { name: "Example Editor", publisher: "Example Inc", size: 1.2 * GB },
+        { name: "Tiny Tool", publisher: "", size: null },
+      ];
     case "startup_enabled":
       return false;
     case "check_update":

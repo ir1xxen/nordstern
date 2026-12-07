@@ -54,7 +54,7 @@ fn folder_size(root: PathBuf, generation: u64, skipped: &mut u64) -> Option<u64>
 
 fn scan(path: &Path) -> Result<Scan, String> {
     let generation = GENERATION.fetch_add(1, Ordering::SeqCst) + 1;
-    let read = fs::read_dir(path).map_err(|e| format!("Can't open this folder: {e}"))?;
+    let read = fs::read_dir(path).map_err(|e| format!("can't open this folder: {e}"))?;
     let mut entries = Vec::new();
     let mut skipped = 0;
     for item in read.flatten() {
@@ -101,7 +101,7 @@ pub fn home_folder() -> Option<String> {
 #[tauri::command]
 pub fn open_folder(path: String) -> Result<(), String> {
     if !Path::new(&path).is_dir() {
-        return Err("Not a folder.".into());
+        return Err("not a folder".into());
     }
     std::process::Command::new("explorer").arg(path).spawn().map_err(|e| e.to_string())?;
     Ok(())
