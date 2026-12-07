@@ -1,0 +1,26 @@
+.titlebar {
+  flex: none;
+  display: flex;
+  align-items: stretch;
+  justify-content: space-between;
+  height: 36px;
+  background: var(--side);
+  border-bottom: 1px solid var(--line);
+  user-select: none;
+}
+.titlebar[data-focused="false"] { color: var(--muted); }
+.tb-title { align-self: center; padding-left: 14px; font-size: 12px; pointer-events: none; }
+.wc { display: flex; }
+.wc button.wc-btn {
+  width: 46px;
+  display: grid;
+  place-items: center;
+  padding: 0;
+  border: 0;
+  border-radius: 0;
+  background: transparent;
+  color: inherit;
+  cursor: default;
+}
+.wc button.wc-btn:hover { background: var(--hover); }
+.wc button.wc-close:hover { background: #c42b1c; color: #fff; }
