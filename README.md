@@ -34,3 +34,7 @@ powershell -ExecutionPolicy Bypass -File scripts\build.ps1
 ```
 
 the exe lands in `src-tauri\target\release`.
+
+## license
+
+MIT. do what you want with it, just keep the notice.
