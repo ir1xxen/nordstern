@@ -1,6 +1,6 @@
 [package]
 name = "nova-dynamics-terminal"
-version = "0.2.1"
+version = "0.2.2"
 description = "NOVA Dynamics: find out why your PC is slow"
 edition = "2021"
 
