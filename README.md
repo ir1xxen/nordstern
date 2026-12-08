@@ -6,7 +6,7 @@ windows app to check on your pc and internet
 
 ## get it
 
-download the exe from [releases](https://github.com/ir1xxen/nova-dynamics/releases/latest) and run it, no install. it updates itself
+download the exe from [releases](https://github.com/ir1xxen/nordstern/releases/latest) and run it, no install. it updates itself
 
 if windows warns you, hit "more info" then "run anyway"
 
