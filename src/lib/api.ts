@@ -66,13 +66,19 @@ export interface Specs {
   storage: number;
   battery: { design: number; full: number } | null;
 }
+export interface Change {
+  at: number;
+  kind: string;
+  name: string;
+}
 /** null means Windows didn't answer that part */
 export interface Checkup {
   drives: { name: string; kind: string; health: string }[] | null;
   restart: boolean | null;
   updates: number | null;
   antivirus: { name: string; on: boolean }[] | null;
-  bluescreens: number[] | null;
+  bluescreens: { at: number; code: number }[] | null;
+  changes: Change[] | null;
   shutdowns: number[] | null;
   crashes: { at: number; app: string; froze: boolean }[] | null;
 }

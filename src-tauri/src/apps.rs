@@ -57,6 +57,18 @@ pub fn open_uninstall_settings() -> Result<(), String> {
         .map_err(|e| e.to_string())
 }
 
+/// Opens one of a few windows settings screens; nothing else can be passed through.
+#[tauri::command]
+pub fn open_settings(page: String) -> Result<(), String> {
+    let target = match page.as_str() {
+        "updates" => "ms-settings:windowsupdate",
+        "security" => "windowsdefender:",
+        "network" => "ms-settings:network-status",
+        _ => return Err("unknown settings page".into()),
+    };
+    std::process::Command::new("explorer").arg(target).spawn().map(|_| ()).map_err(|e| e.to_string())
+}
+
 #[cfg(all(test, windows))]
 mod tests {
     #[test]

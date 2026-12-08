@@ -1,6 +1,6 @@
 [package]
 name = "nova-dynamics-terminal"
-version = "0.3.0"
+version = "0.4.0"
 description = "NOVA Dynamics: find out why your PC is slow"
 edition = "2021"
 
@@ -24,6 +24,7 @@ base64 = "0.22"
 semver = "1"
 self-replace = "1"
 netstat2 = "0.11"
+arboard = { version = "3", default-features = false }
 
 [target.'cfg(windows)'.dependencies]
 winreg = "0.55"

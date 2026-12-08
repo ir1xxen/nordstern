@@ -51,7 +51,7 @@ export default function PcInfo() {
     setBuilding(true);
     try {
       const text = which === "specs" ? shown.map(([k, v]) => `${k}: ${v}`).join("\n") : await report();
-      await navigator.clipboard.writeText(text);
+      await call("copy_text", { text });
       setCopied(which);
       setTimeout(() => setCopied(null), 2000);
     } catch (e) {

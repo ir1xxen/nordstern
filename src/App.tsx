@@ -1,4 +1,4 @@
-import { useEffect, useState } from "react";
+import { Fragment, useEffect, useState } from "react";
 import { TitleBar } from "./components/titlebar";
 import { useReadings } from "./hooks/useReadings";
 import { useUpdater } from "./hooks/useUpdater";
@@ -17,22 +17,14 @@ import Apps from "./pages/Apps";
 import Health from "./pages/Health";
 import History from "./pages/History";
 import { useHistory } from "./hooks/useHistory";
-
-/** Add a tool here and render it below. Order sets the Ctrl+number shortcuts. */
-const PAGES = [
-  { id: "overview", title: "overview" },
-  { id: "health", title: "health" },
-  { id: "processes", title: "processes" },
-  { id: "network", title: "network" },
-  { id: "storage", title: "storage" },
-  { id: "speed", title: "speed test" },
-  { id: "startup", title: "startup apps" },
-  { id: "apps", title: "apps" },
-  { id: "history", title: "history" },
-  { id: "pc", title: "pc info" },
-  { id: "settings", title: "settings" },
-] as const;
-type PageId = (typeof PAGES)[number]["id"];
+import { useDrops } from "./hooks/useDrops";
+import { useCompact } from "./hooks/useCompact";
+import Compact from "./components/Compact";
+import Search from "./components/Search";
+import { useCheckup } from "./hooks/useCheckup";
+import { Icon, PAGES, type PageId } from "./lib/pages";
+import { loadSmall, saveSmall } from "./lib/small";
+import { useScale } from "./hooks/useScale";
 
 export default function App() {
   const [page, setPage] = useState<PageId>("overview");
@@ -45,13 +37,33 @@ export default function App() {
   }, [look.tray]);
   useAlerts(readings, look.tray);
   const history = useHistory(readings);
+  const outages = useDrops(readings.latency);
+  const checkup = useCheckup();
+  const [small, setSmall] = useState(loadSmall);
+  useEffect(() => saveSmall(small), [small]);
+  const { compact, enter, leave } = useCompact(small);
+  const [searching, setSearching] = useState(false);
+  const [find, setFind] = useState<string>();
+  const go = (id: PageId, text?: string) => {
+    setFind(text);
+    setPage(id);
+  };
+  useScale();
 
   useEffect(() => {
     const onKey = (e: KeyboardEvent) => {
-      const target = !e.ctrlKey ? undefined : e.key === "," ? PAGES.find((p) => p.id === "settings") : PAGES[e.key === "0" ? 9 : Number(e.key) - 1];
+      if (!e.ctrlKey) return;
+      if (e.key.toLowerCase() === "k") {
+        e.preventDefault();
+        setSearching((s) => !s);
+        return;
+      }
+      // settings has its own key, the numbers cover the rest
+      const target = e.key === "," ? "settings" : PAGES[e.key === "0" ? 9 : Number(e.key) - 1]?.id;
       if (target) {
         e.preventDefault();
-        setPage(target.id);
+        setFind(undefined);
+        setPage(target);
       }
     };
     window.addEventListener("keydown", onKey);
@@ -68,13 +80,22 @@ export default function App() {
 
   return (
     <div className="shell">
-      <TitleBar title="NOVA Dynamics" />
-      <div className="body">
+      {compact ? <Compact readings={readings} small={small} leave={leave} /> : <TitleBar title="NOVA Dynamics" />}
+      {searching && !compact && <Search sample={readings.sample} pick={go} close={() => setSearching(false)} />}
+      {/* only hidden in the small view, so scans and searches carry on */}
+      <div className="body" hidden={compact}>
         <nav aria-label="pages">
+          <button className="find" onClick={() => setSearching(true)}>
+            search <kbd>ctrl k</kbd>
+          </button>
           {PAGES.map((p, i) => (
-            <button key={p.id} aria-current={page === p.id ? "page" : undefined} title={p.id === "settings" ? "ctrl+," : `ctrl+${(i + 1) % 10}`} onClick={() => setPage(p.id)}>
-              {p.title}
-            </button>
+            <Fragment key={p.id}>
+              {p.group && p.group !== PAGES[i - 1]?.group && <span className="group">{p.group}</span>}
+              <button className={p.group ? "" : "last"} aria-current={page === p.id ? "page" : undefined} title={p.id === "settings" ? "ctrl+," : `ctrl+${(i + 1) % 10}`} onClick={() => go(p.id)}>
+                <Icon path={p.icon} />
+                {p.title}
+              </button>
+            </Fragment>
           ))}
           {updater.status?.state === "ready" && (
             <button className="update" onClick={updater.restart}>
@@ -84,19 +105,18 @@ export default function App() {
         </nav>
         <main>
           {readings.error && <p role="alert">could not read system information: {readings.error}</p>}
-          {view("overview", <Overview readings={readings} go={setPage} />)}
-          {/* always mounted: the check runs at launch so it is ready when opened */}
-          {view("health", <Health />)}
-          {view("processes", <Processes sample={readings.sample} />)}
+          {view("overview", <Overview readings={readings} checkup={checkup.data} drops={outages.drops} go={go} shrink={enter} />)}
+          {view("health", <Health checkup={checkup} />)}
+          {view("processes", <Processes sample={readings.sample} find={page === "processes" ? find : undefined} />)}
           {/* mounted on demand so the port list is fresh each visit */}
-          {page === "network" && view("network", <Network readings={readings} />)}
+          {page === "network" && view("network", <Network readings={readings} {...outages} />)}
           {view("storage", <Storage sample={readings.sample} />)}
           {view("speed", <Speed />)}
           {page === "startup" && view("startup", <Startup />)}
-          {page === "apps" && view("apps", <Apps />)}
+          {page === "apps" && view("apps", <Apps find={find} />)}
           {page === "history" && view("history", <History history={history} />)}
           {page === "pc" && view("pc", <PcInfo />)}
-          {view("settings", <Settings look={look} setLook={setLook} updater={updater} />)}
+          {view("settings", <Settings look={look} setLook={setLook} updater={updater} small={small} setSmall={setSmall} openSmall={enter} />)}
         </main>
       </div>
     </div>

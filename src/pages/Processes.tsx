@@ -1,11 +1,15 @@
-import { useState } from "react";
+import { useEffect, useState } from "react";
 import { call, type Process, type Sample } from "../lib/api";
 import { bytes } from "../lib/format";
 
 type Key = "name" | "cpu" | "memory" | "pid";
 
-export default function Processes({ sample }: { sample: Sample | null }) {
+export default function Processes({ sample, find }: { sample: Sample | null; find?: string }) {
   const [query, setQuery] = useState("");
+  // filled in when picked from ctrl+k
+  useEffect(() => {
+    if (find !== undefined) setQuery(find);
+  }, [find]);
   const [sort, setSort] = useState<Key>("memory");
   const [confirm, setConfirm] = useState<Process | null>(null);
   const [message, setMessage] = useState("");

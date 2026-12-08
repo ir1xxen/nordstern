@@ -1,6 +1,7 @@
 mod apps;
 mod autoruns;
 mod checkup;
+mod clipboard;
 mod gpu;
 mod network;
 mod ping;
@@ -43,11 +44,13 @@ pub fn run() {
             speed::speed_up,
             gpu::gpu_temps,
             checkup::checkup,
+            clipboard::copy_text,
             ping::ping_region,
             wifi::wifi,
             wifi::wifi_password,
             apps::installed_apps,
             apps::open_uninstall_settings,
+            apps::open_settings,
             tray::set_keep_in_tray,
             tray::notify,
             updater::check_update,

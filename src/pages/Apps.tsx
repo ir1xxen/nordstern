@@ -2,9 +2,13 @@ import { useEffect, useState } from "react";
 import { call, type InstalledApp } from "../lib/api";
 import { bytes } from "../lib/format";
 
-export default function Apps() {
+export default function Apps({ find }: { find?: string }) {
   const [apps, setApps] = useState<InstalledApp[] | null>(null);
   const [query, setQuery] = useState("");
+  // filled in when picked from ctrl+k
+  useEffect(() => {
+    if (find !== undefined) setQuery(find);
+  }, [find]);
   const [error, setError] = useState("");
 
   useEffect(() => {

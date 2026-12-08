@@ -1,10 +1,12 @@
 import { useCallback, useEffect, useState } from "react";
 import Chart from "../components/Chart";
 import WifiCard from "../components/WifiCard";
+import DropsCard from "../components/DropsCard";
+import type { Drop } from "../hooks/useDrops";
 import type { Readings } from "../hooks/useReadings";
 import { call, type Port } from "../lib/api";
 
-export default function Network({ readings }: { readings: Readings }) {
+export default function Network({ readings, drops, downSince }: { readings: Readings; drops: Drop[]; downSince: number | null }) {
   const [ports, setPorts] = useState<Port[]>([]);
   const [query, setQuery] = useState("");
   const [error, setError] = useState("");
@@ -45,6 +47,8 @@ export default function Network({ readings }: { readings: Readings }) {
           {failed} of {latency.length} tests failed. each test opens a connection to 1.1.1.1
         </p>
       </section>
+
+      <DropsCard drops={drops} downSince={downSince} />
 
       <WifiCard />
 

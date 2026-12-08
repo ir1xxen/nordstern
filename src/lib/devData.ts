@@ -57,7 +57,8 @@ export function fake(command: string, args?: Record<string, unknown>): unknown {
         restart: false,
         updates: 2,
         antivirus: [{ name: "Windows Defender", on: true }],
-        bluescreens: [],
+        bluescreens: [{ at: Date.now() - 5 * 86400_000, code: 0x101 }],
+        changes: [{ at: Date.now() - 2 * 86400_000, kind: "program", name: "Example Game" }, { at: Date.now() - 4 * 86400_000, kind: "driver", name: "ExampleDriver" }],
         shutdowns: [Date.now() - 3 * 86400_000],
         crashes: [{ at: Date.now() - 86400_000, app: "example.exe", froze: false }],
       };

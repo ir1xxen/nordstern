@@ -1,4 +1,6 @@
-export type Theme = "system" | "light" | "dark";
+/** "dark" is the black one; the name is what older versions saved */
+export const THEMES = ["system", "light", "gray", "dark", "midnight"] as const;
+export type Theme = (typeof THEMES)[number];
 export const ACCENTS = ["violet", "blue", "teal", "green", "orange", "pink", "red", "yellow", "indigo", "cyan", "lime", "mono"] as const;
 export type Accent = (typeof ACCENTS)[number] | "custom";
 
@@ -21,7 +23,7 @@ export function loadLook(): Look {
     // versions before 0.3 stored only the theme
     const old = localStorage.getItem("nova.theme");
     return {
-      theme: ["light", "dark", "system"].includes(saved.theme) ? saved.theme : old === "light" || old === "dark" ? old : DEFAULT.theme,
+      theme: THEMES.includes(saved.theme) ? saved.theme : old === "light" || old === "dark" ? old : DEFAULT.theme,
       accent: saved.accent === "custom" || ACCENTS.includes(saved.accent) ? saved.accent : DEFAULT.accent,
       custom: /^#[0-9a-f]{6}$/i.test(saved.custom) ? saved.custom : DEFAULT.custom,
       effects: typeof saved.effects === "boolean" ? saved.effects : DEFAULT.effects,

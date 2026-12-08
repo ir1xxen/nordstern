@@ -1,25 +1,13 @@
-import { useCallback, useEffect, useState } from "react";
-import { call, type Checkup } from "../lib/api";
+import type { CheckupState } from "../hooks/useCheckup";
+import ChangesCard from "../components/ChangesCard";
+import { explain } from "../lib/bluescreen";
 import { status } from "../lib/report";
 
 const when = (at: number) => new Date(at).toLocaleString([], { dateStyle: "medium", timeStyle: "short" });
 
-export default function Health() {
-  const [data, setData] = useState<Checkup | null>(null);
-  const [busy, setBusy] = useState(false);
-  const [error, setError] = useState("");
-
-  const run = useCallback(() => {
-    setBusy(true);
-    call<Checkup>("checkup")
-      .then((d) => {
-        setData(d);
-        setError("");
-      })
-      .catch((e) => setError(String(e)))
-      .finally(() => setBusy(false));
-  }, []);
-  useEffect(run, [run]);
+export default function Health({ checkup }: { checkup: CheckupState }) {
+  const { data, at, busy, error, run } = checkup;
+  const unknown = busy ? "checking…" : "windows didn't share this";
 
   return (
     <>
@@ -27,13 +15,10 @@ export default function Health() {
         <button onClick={run} disabled={busy}>
           {busy ? "checking…" : "check again"}
         </button>
-        <span className="muted">only looks, changes nothing</span>
+        <span className="muted">only looks, changes nothing{at ? `. last checked ${when(at)}` : ""}</span>
       </div>
       {error && <p role="alert">{error}</p>}
-      {!data && busy && <p className="muted pulse">asking windows, this can take a little while the first time</p>}
 
-      {data && (
-        <>
           {status(data).map((s) => (
             <div className={`notice ${s.ok ? "good" : "warn"}`} key={s.title}>
               <div>
@@ -42,6 +27,25 @@ export default function Health() {
               </div>
             </div>
           ))}
+
+          {!!data.bluescreens?.length && (
+            <section className="card">
+              <h2>why the blue screens</h2>
+              {data.bluescreens.slice(0, 5).map((b) => {
+                const { name, hint } = explain(b.code);
+                return (
+                  <p key={b.at}>
+                    <strong>{name}</strong> <span className="muted">{when(b.at)}</span>
+                    <br />
+                    {hint}
+                  </p>
+                );
+              })}
+              <p className="muted">these are the usual suspects, not a certain answer</p>
+            </section>
+          )}
+
+          <ChangesCard changes={data.changes} />
 
           <section className="card">
             <h2>drive health</h2>
@@ -52,7 +56,7 @@ export default function Health() {
                 </p>
               ))
             ) : (
-              <p className="muted">windows didn't share this</p>
+              <p className="muted">{unknown}</p>
             )}
             <p className="muted">this is windows' own verdict. it can miss problems, so keep backups of what matters</p>
           </section>
@@ -60,7 +64,7 @@ export default function Health() {
           <section className="card">
             <h2>app crashes in the last 30 days</h2>
             {!data.crashes ? (
-              <p className="muted">windows didn't share this</p>
+              <p className="muted">{unknown}</p>
             ) : data.crashes.length === 0 ? (
               <p className="muted">none</p>
             ) : (
@@ -77,8 +81,6 @@ export default function Health() {
               </table>
             )}
           </section>
-        </>
-      )}
     </>
   );
 }

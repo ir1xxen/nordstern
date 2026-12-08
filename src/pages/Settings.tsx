@@ -1,9 +1,15 @@
 import { useEffect, useState } from "react";
 import type { Updater } from "../hooks/useUpdater";
 import { call } from "../lib/api";
-import { ACCENTS, type Look, type Theme } from "../lib/theme";
+import SmallSettings from "../components/SmallSettings";
+import type { Small } from "../lib/small";
+import { ACCENTS, THEMES, type Look, type Theme } from "../lib/theme";
 
-export default function Settings({ look, setLook, updater }: { look: Look; setLook: (l: Look) => void; updater: Updater }) {
+const THEME_NAMES: Record<Theme, string> = { system: "match windows", light: "light", gray: "dark gray", dark: "black", midnight: "midnight blue" };
+
+type Props = { look: Look; setLook: (l: Look) => void; updater: Updater; small: Small; setSmall: (s: Small) => void; openSmall: () => void };
+
+export default function Settings({ look, setLook, updater, small, setSmall, openSmall }: Props) {
   const [startup, setStartup] = useState(false);
   const [error, setError] = useState("");
 
@@ -39,10 +45,10 @@ export default function Settings({ look, setLook, updater }: { look: Look; setLo
       <section className="card">
         <h2>appearance</h2>
         <div className="toolbar" role="radiogroup" aria-label="theme">
-          {(["system", "light", "dark"] as Theme[]).map((t) => (
+          {THEMES.map((t) => (
             <label key={t}>
               <input type="radio" name="theme" checked={look.theme === t} onChange={() => setLook({ ...look, theme: t })} />
-              {t === "system" ? "match windows" : t === "light" ? "light" : "dark"}
+              {THEME_NAMES[t]}
             </label>
           ))}
         </div>
@@ -67,6 +73,8 @@ export default function Settings({ look, setLook, updater }: { look: Look; setLo
           little animations
         </label>
       </section>
+
+      <SmallSettings small={small} setSmall={setSmall} open={openSmall} />
 
       <section className="card">
         <h2>startup and tray</h2>
