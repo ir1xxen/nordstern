@@ -1,4 +1,4 @@
-import { useState } from "react";
+import { useEffect, useState } from "react";
 import PingCard from "../components/PingCard";
 import { call } from "../lib/api";
 
@@ -19,7 +19,8 @@ const load = (): Result[] => {
 };
 const mbps = (n: number) => (n >= 100 ? n.toFixed(0) : n.toFixed(1));
 
-export default function Speed() {
+/** asked goes up each time the tray menu wants a test */
+export default function Speed({ asked }: { asked: number }) {
   const [history, setHistory] = useState<Result[]>(load);
   const [step, setStep] = useState<"down" | "up" | null>(null);
   const [down, setDown] = useState<number | null>(null);
@@ -51,6 +52,10 @@ export default function Speed() {
       setTimeout(() => setCooling(false), 60_000);
     }
   };
+
+  useEffect(() => {
+    if (asked && !step && !cooling) run();
+  }, [asked]);
 
   const last = history[0];
   const shownDown = step ? down : last?.down;

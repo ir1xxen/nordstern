@@ -5,7 +5,7 @@ import { bytes } from "../lib/format";
 
 const GB = 1024 ** 3;
 /** part of windows or this app, nothing you'd close before a game */
-const IGNORE = /^(system|system idle process|memory compression|registry|dwm\.exe|explorer\.exe|svchost\.exe|csrss\.exe|nova-dynamics.*|msedgewebview2\.exe)$/i;
+const IGNORE = /^(system|system idle process|memory compression|registry|dwm\.exe|explorer\.exe|svchost\.exe|csrss\.exe|nova-dynamics.*|nordstern.*|msedgewebview2\.exe)$/i;
 
 function check({ sample, latency }: Readings, checkup: Checkup): string[] {
   if (!sample) return [];

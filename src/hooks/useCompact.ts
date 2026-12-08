@@ -1,5 +1,6 @@
 import { useCallback, useEffect, useRef, useState } from "react";
 import { availableMonitors, getCurrentWindow, LogicalSize, PhysicalPosition } from "@tauri-apps/api/window";
+import { call } from "../lib/api";
 import { isTauri } from "../lib/tauri";
 import { windowSize, type Small } from "../lib/small";
 
@@ -25,12 +26,18 @@ export function useCompact(small: Small) {
   const before = useRef<{ size: LogicalSize; spot: PhysicalPosition; maximized: boolean } | null>(null);
   const unlisten = useRef<(() => void) | null>(null);
 
+  const on = useRef(false);
+
   const enter = useCallback(async () => {
+    // entering twice would save the small size as the one to go back to
+    if (on.current) return;
+    on.current = true;
     setCompact(true);
     document.documentElement.dataset.small = "on";
     document.documentElement.style.setProperty("--solid", `${small.solid}%`);
     if (!isTauri()) return;
     try {
+      await call("set_small", { on: true });
       const win = getCurrentWindow();
       const maximized = await win.isMaximized();
       if (maximized) await win.unmaximize();
@@ -49,6 +56,7 @@ export function useCompact(small: Small) {
   }, [small]);
 
   const leave = useCallback(async () => {
+    on.current = false;
     setCompact(false);
     delete document.documentElement.dataset.small;
     unlisten.current?.();
@@ -62,6 +70,7 @@ export function useCompact(small: Small) {
       await win.setMinSize(FULL_MIN);
       await win.setPosition(before.current.spot);
       if (before.current.maximized) await win.maximize();
+      await call("set_small", { on: false });
     } catch (e) {
       console.error("could not restore the window", e);
     }

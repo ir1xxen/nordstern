@@ -1,4 +1,4 @@
-# NOVA Dynamics
+# Nordstern
 
 windows app to check on your pc and internet
 

@@ -1,8 +1,11 @@
 mod apps;
 mod autoruns;
+mod backup;
 mod checkup;
 mod clipboard;
 mod gpu;
+mod hotkey;
+mod menu;
 mod network;
 mod ping;
 mod specs;
@@ -13,6 +16,7 @@ mod system;
 mod tray;
 mod updater;
 mod wifi;
+mod window;
 
 use std::sync::Mutex;
 
@@ -23,8 +27,15 @@ pub fn run() {
         // must be first: a second launch just brings the running window back
         .plugin(tauri_plugin_single_instance::init(|app, _, _| tray::show(app)))
         .plugin(tauri_plugin_notification::init())
+        .plugin(tauri_plugin_dialog::init())
+        .plugin(hotkey::plugin())
         .manage(Mutex::new(system::Probe::new()))
-        .setup(|app| Ok(tray::setup(app.handle())?))
+        .setup(|app| {
+            tray::setup(app.handle())?;
+            startup::upgrade();
+            window::restore(app.handle());
+            Ok(())
+        })
         .on_window_event(tray::on_window_event)
         .invoke_handler(tauri::generate_handler![
             system::sample,
@@ -54,8 +65,20 @@ pub fn run() {
             tray::set_keep_in_tray,
             tray::notify,
             updater::check_update,
-            updater::restart_app
+            updater::restart_app,
+            menu::tray_pick,
+            window::set_small,
+            window::ready,
+            window::boot_time,
+            hotkey::set_hotkey,
+            backup::export_settings,
+            backup::import_settings
         ])
-        .run(tauri::generate_context!())
-        .expect("error while running NOVA Dynamics");
+        .build(tauri::generate_context!())
+        .expect("error while running Nordstern")
+        .run(|app, event| {
+            if let tauri::RunEvent::Exit = event {
+                window::save(app);
+            }
+        });
 }

@@ -10,7 +10,19 @@ mod imp {
 
     fn command() -> Result<String, String> {
         let exe = std::env::current_exe().map_err(|e| e.to_string())?;
-        Ok(format!("\"{}\"", exe.display()))
+        Ok(format!("\"{}\" --quiet", exe.display()))
+    }
+
+    /// versions before 0.4.1 started with a window, so their entry gets the flag
+    pub fn upgrade() {
+        let Ok(new) = command() else { return };
+        let old = new.trim_end_matches(" --quiet");
+        let saved = RegKey::predef(HKEY_CURRENT_USER)
+            .open_subkey(KEY)
+            .and_then(|k| k.get_value::<String, _>(VALUE));
+        if saved.is_ok_and(|v| v == old) {
+            let _ = set(true);
+        }
     }
 
     pub fn get() -> bool {
@@ -38,6 +50,7 @@ mod imp {
 
 #[cfg(not(windows))]
 mod imp {
+    pub fn upgrade() {}
     pub fn get() -> bool {
         false
     }
@@ -45,6 +58,8 @@ mod imp {
         Err("only available on windows".into())
     }
 }
+
+pub use imp::upgrade;
 
 #[tauri::command]
 pub fn startup_enabled() -> bool {

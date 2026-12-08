@@ -12,10 +12,14 @@ export interface Look {
   effects: boolean;
   /** closing the window keeps the app by the clock, with alerts */
   tray: boolean;
+  /** shows or hides the app from anywhere, empty when off */
+  hotkey: string;
 }
 
+export const HOTKEYS = ["ctrl+alt+n", "ctrl+alt+space", "ctrl+shift+f10"];
+
 const KEY = "nova.look";
-const DEFAULT: Look = { theme: "system", accent: "violet", custom: "#8b5cf6", effects: true, tray: false };
+const DEFAULT: Look = { theme: "system", accent: "violet", custom: "#8b5cf6", effects: true, tray: false, hotkey: "" };
 
 export function loadLook(): Look {
   try {
@@ -28,13 +32,14 @@ export function loadLook(): Look {
       custom: /^#[0-9a-f]{6}$/i.test(saved.custom) ? saved.custom : DEFAULT.custom,
       effects: typeof saved.effects === "boolean" ? saved.effects : DEFAULT.effects,
       tray: typeof saved.tray === "boolean" ? saved.tray : DEFAULT.tray,
+      hotkey: HOTKEYS.includes(saved.hotkey) ? saved.hotkey : DEFAULT.hotkey,
     };
   } catch {
     return DEFAULT;
   }
 }
 
-export function applyLook({ theme, accent, custom, effects, tray }: Look) {
+export function applyLook({ theme, accent, custom, effects, tray, hotkey }: Look) {
   const root = document.documentElement;
   if (theme === "system") delete root.dataset.theme;
   else root.dataset.theme = theme;
@@ -44,7 +49,7 @@ export function applyLook({ theme, accent, custom, effects, tray }: Look) {
   else root.style.removeProperty("--accent");
   root.dataset.effects = effects ? "on" : "off";
   try {
-    localStorage.setItem(KEY, JSON.stringify({ theme, accent, custom, effects, tray }));
+    localStorage.setItem(KEY, JSON.stringify({ theme, accent, custom, effects, tray, hotkey }));
   } catch {
     /* storage unavailable */
   }

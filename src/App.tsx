@@ -1,4 +1,4 @@
-import { Fragment, useEffect, useState } from "react";
+import { Fragment, useEffect, useRef, useState } from "react";
 import { TitleBar } from "./components/titlebar";
 import { useReadings } from "./hooks/useReadings";
 import { useUpdater } from "./hooks/useUpdater";
@@ -25,9 +25,16 @@ import { useCheckup } from "./hooks/useCheckup";
 import { Icon, PAGES, type PageId } from "./lib/pages";
 import { loadSmall, saveSmall } from "./lib/small";
 import { useScale } from "./hooks/useScale";
+import Intro from "./components/Intro";
+import { useIntro } from "./hooks/useIntro";
+import { useTray } from "./hooks/useTray";
+import { loadSession, saveSession } from "./lib/session";
 
 export default function App() {
-  const [page, setPage] = useState<PageId>("overview");
+  const [session] = useState(loadSession);
+  const [page, setPage] = useState<PageId>(session.page);
+  const [hotkeyError, setHotkeyError] = useState("");
+  const [speedAsked, setSpeedAsked] = useState(0);
   const [look, setLook] = useState(loadLook);
   const readings = useReadings();
   const updater = useUpdater();
@@ -35,6 +42,10 @@ export default function App() {
   useEffect(() => {
     call("set_keep_in_tray", { enabled: look.tray }).catch(() => {});
   }, [look.tray]);
+  useEffect(() => {
+    setHotkeyError("");
+    call("set_hotkey", { keys: look.hotkey }).catch((e) => setHotkeyError(String(e)));
+  }, [look.hotkey]);
   useAlerts(readings, look.tray);
   const history = useHistory(readings);
   const outages = useDrops(readings.latency);
@@ -49,6 +60,30 @@ export default function App() {
     setPage(id);
   };
   useScale();
+
+  // the small view is too small for it, and no animations means none
+  const intro = useIntro(look.effects && !session.compact && !matchMedia("(prefers-reduced-motion: reduce)").matches);
+
+  // back to how it was closed, then the window can appear
+  const restored = useRef(false);
+  useEffect(() => {
+    if (restored.current || !intro.checked) return;
+    restored.current = true;
+    (async () => {
+      if (session.compact) await enter();
+      await call("ready");
+    })().catch(() => {});
+  }, [session, enter, intro.checked]);
+  useEffect(() => saveSession({ page, compact }), [page, compact]);
+
+  useTray({
+    small: enter,
+    speed: async () => {
+      if (compact) await leave();
+      go("speed");
+      setSpeedAsked((n) => n + 1);
+    },
+  });
 
   useEffect(() => {
     const onKey = (e: KeyboardEvent) => {
@@ -80,7 +115,8 @@ export default function App() {
 
   return (
     <div className="shell">
-      {compact ? <Compact readings={readings} small={small} leave={leave} /> : <TitleBar title="NOVA Dynamics" />}
+      {intro.show && !compact && <Intro done={intro.done} />}
+      {compact ? <Compact readings={readings} small={small} leave={leave} /> : <TitleBar title="Nordstern" />}
       {searching && !compact && <Search sample={readings.sample} pick={go} close={() => setSearching(false)} />}
       {/* only hidden in the small view, so scans and searches carry on */}
       <div className="body" hidden={compact}>
@@ -111,12 +147,12 @@ export default function App() {
           {/* mounted on demand so the port list is fresh each visit */}
           {page === "network" && view("network", <Network readings={readings} {...outages} />)}
           {view("storage", <Storage sample={readings.sample} />)}
-          {view("speed", <Speed />)}
+          {view("speed", <Speed asked={speedAsked} />)}
           {page === "startup" && view("startup", <Startup />)}
           {page === "apps" && view("apps", <Apps find={find} />)}
           {page === "history" && view("history", <History history={history} />)}
           {page === "pc" && view("pc", <PcInfo />)}
-          {view("settings", <Settings look={look} setLook={setLook} updater={updater} small={small} setSmall={setSmall} openSmall={enter} />)}
+          {view("settings", <Settings look={look} setLook={setLook} updater={updater} small={small} setSmall={setSmall} openSmall={enter} hotkeyError={hotkeyError} playIntro={intro.play} />)}
         </main>
       </div>
     </div>

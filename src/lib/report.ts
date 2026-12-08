@@ -52,7 +52,7 @@ export function status({ drives, restart, updates, antivirus, bluescreens, shutd
 export async function report(): Promise<string> {
   const [specs, check] = await Promise.all([call<Specs>("specs"), fullCheckup()]);
   const lines = [
-    "NOVA Dynamics report",
+    "Nordstern report",
     "",
     `system: ${specs.os}`,
     `processor: ${specs.cpu}`,

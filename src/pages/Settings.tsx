@@ -3,13 +3,14 @@ import type { Updater } from "../hooks/useUpdater";
 import { call } from "../lib/api";
 import SmallSettings from "../components/SmallSettings";
 import type { Small } from "../lib/small";
-import { ACCENTS, THEMES, type Look, type Theme } from "../lib/theme";
+import { ACCENTS, HOTKEYS, THEMES, type Look, type Theme } from "../lib/theme";
+import BackupCard from "../components/BackupCard";
 
 const THEME_NAMES: Record<Theme, string> = { system: "match windows", light: "light", gray: "dark gray", dark: "black", midnight: "midnight blue" };
 
-type Props = { look: Look; setLook: (l: Look) => void; updater: Updater; small: Small; setSmall: (s: Small) => void; openSmall: () => void };
+type Props = { look: Look; setLook: (l: Look) => void; updater: Updater; small: Small; setSmall: (s: Small) => void; openSmall: () => void; hotkeyError: string; playIntro: () => void };
 
-export default function Settings({ look, setLook, updater, small, setSmall, openSmall }: Props) {
+export default function Settings({ look, setLook, updater, small, setSmall, openSmall, hotkeyError, playIntro }: Props) {
   const [startup, setStartup] = useState(false);
   const [error, setError] = useState("");
 
@@ -72,6 +73,10 @@ export default function Settings({ look, setLook, updater, small, setSmall, open
           <input type="checkbox" checked={look.effects} onChange={(e) => setLook({ ...look, effects: e.target.checked })} />
           little animations
         </label>
+        <div className="toolbar">
+          <button onClick={playIntro}>play the opening animation</button>
+          <span className="muted">it plays by itself on the first open after your pc starts</span>
+        </div>
       </section>
 
       <SmallSettings small={small} setSmall={setSmall} open={openSmall} />
@@ -82,14 +87,28 @@ export default function Settings({ look, setLook, updater, small, setSmall, open
           <input type="checkbox" checked={startup} onChange={(e) => toggle(e.target.checked)} />
           start with windows
         </label>
-        <p className="muted">if you move the app to another folder, turn this on again</p>
+        <p className="muted">starts quietly by the clock. if you move the app to another folder, turn this on again</p>
         <label className="gap">
           <input type="checkbox" checked={look.tray} onChange={(e) => setLook({ ...look, tray: e.target.checked })} />
           keep running by the clock when closed
         </label>
-        <p className="muted">you'll get a notification if a drive or your memory is nearly full. right-click the tray icon to quit</p>
+        <p className="muted">you get a notification if a drive or your memory is nearly full. right-click the tray icon for shortcuts or to quit</p>
+        <label className="gap">
+          show or hide from anywhere
+          <select value={look.hotkey} onChange={(e) => setLook({ ...look, hotkey: e.target.value })}>
+            <option value="">off</option>
+            {HOTKEYS.map((k) => (
+              <option key={k} value={k}>
+                {k.split("+").join(" + ")}
+              </option>
+            ))}
+          </select>
+        </label>
+        {hotkeyError && <p role="alert">{hotkeyError}</p>}
         {error && <p role="alert">{error}</p>}
       </section>
+
+      <BackupCard />
 
       <section className="card">
         <h2>updates</h2>
