@@ -13,7 +13,7 @@ function events($log, $provider, $ids) {
   catch { if ($_.FullyQualifiedErrorId -like 'NoMatchingEventsFound*') { @() } else { throw } }
 }
 function stamp($e) { [DateTimeOffset]::new($e.TimeCreated).ToUnixTimeMilliseconds() }
-$recent = (Get-Date).AddDays(-14)
+$recent = (Get-Date).AddDays(-30)
 function changes {
   $keys = 'HKLM:\Software\Microsoft\Windows\CurrentVersion\Uninstall\*', 'HKLM:\Software\WOW6432Node\Microsoft\Windows\CurrentVersion\Uninstall\*', 'HKCU:\Software\Microsoft\Windows\CurrentVersion\Uninstall\*'
   $programs = Get-ItemProperty $keys -ErrorAction SilentlyContinue | Where-Object { $_.DisplayName -and $_.SystemComponent -ne 1 -and $_.InstallDate -match '^\d{8}$' } | ForEach-Object {

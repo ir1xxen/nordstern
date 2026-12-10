@@ -16,6 +16,7 @@ if windows warns you, hit "more info" then "run anyway"
 - internet speed, ping and drops
 - storage, startup apps and installed apps
 - a small window with just the numbers
+- converters for units and pictures, passwords, qr codes and a file check, all offline
 
 it does not delete your files and does not send anything about your pc
 

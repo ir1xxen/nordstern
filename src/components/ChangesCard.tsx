@@ -28,7 +28,8 @@ export default function ChangesCard({ changes }: { changes: Change[] | null }) {
     newStartup().then(setStartup).catch(() => {});
   }, [changes]);
 
-  const all = [...(changes ?? []), ...startup].sort((a, b) => b.at - a.at);
+  // older ones are only there for the blue screen list
+  const all = [...(changes ?? []).filter((c) => Date.now() - c.at < DAYS), ...startup].sort((a, b) => b.at - a.at);
 
   return (
     <section className="card">

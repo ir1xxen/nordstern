@@ -19,6 +19,7 @@
         "minHeight": 420,
         "center": true,
         "visible": false,
+        "dragDropEnabled": false,
         "decorations": false,
         "transparent": true,
         "shadow": true

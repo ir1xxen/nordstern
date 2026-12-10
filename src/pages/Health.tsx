@@ -33,11 +33,22 @@ export default function Health({ checkup }: { checkup: CheckupState }) {
               <h2>why the blue screens</h2>
               {data.bluescreens.slice(0, 5).map((b) => {
                 const { name, hint } = explain(b.code);
+                // installs are dated by day, so look a few days back
+                const before = (data.changes ?? []).filter((c) => c.at <= b.at && b.at - c.at < 3 * 86_400_000).sort((x, y) => y.at - x.at);
                 return (
                   <p key={b.at}>
                     <strong>{name}</strong> <span className="muted">{when(b.at)}</span>
                     <br />
                     {hint}
+                    {before.length > 0 && (
+                      <>
+                        <br />
+                        <span className="muted">
+                          installed in the 3 days before: {before.slice(0, 4).map((c) => c.name).join(", ")}
+                          {before.length > 4 && ` and ${before.length - 4} more`}
+                        </span>
+                      </>
+                    )}
                   </p>
                 );
               })}

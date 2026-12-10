@@ -8,11 +8,13 @@ mod hotkey;
 mod menu;
 mod network;
 mod ping;
+mod router;
 mod specs;
 mod speed;
 mod startup;
 mod storage;
 mod system;
+mod tools;
 mod tray;
 mod updater;
 mod wifi;
@@ -57,6 +59,12 @@ pub fn run() {
             checkup::checkup,
             clipboard::copy_text,
             ping::ping_region,
+            tools::save_file,
+            tools::pick_folder,
+            tools::save_into,
+            tools::hash_file,
+            router::router,
+            router::fullscreen,
             wifi::wifi,
             wifi::wifi_password,
             apps::installed_apps,

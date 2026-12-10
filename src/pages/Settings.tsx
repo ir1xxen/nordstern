@@ -92,7 +92,7 @@ export default function Settings({ look, setLook, updater, small, setSmall, open
           <input type="checkbox" checked={look.tray} onChange={(e) => setLook({ ...look, tray: e.target.checked })} />
           keep running by the clock when closed
         </label>
-        <p className="muted">you get a notification if a drive or your memory is nearly full. right-click the tray icon for shortcuts or to quit</p>
+        <p className="muted">you get a notification if a drive or your memory is nearly full, or your graphics card runs very hot. right-click the tray icon for shortcuts or to quit</p>
         <label className="gap">
           show or hide from anywhere
           <select value={look.hotkey} onChange={(e) => setLook({ ...look, hotkey: e.target.value })}>

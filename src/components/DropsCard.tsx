@@ -6,11 +6,13 @@ import { duration } from "../lib/format";
 const when = (at: number) => new Date(at).toLocaleString([], { dateStyle: "medium", timeStyle: "short" });
 const length = (s: number) => (s < 60 ? `${s} s` : duration(s));
 
+const side = (d: Drop) => (d.where === "home" ? ", your side (pc or router)" : d.where === "outside" ? ", past your router" : "");
+
 export default function DropsCard({ drops, downSince }: { drops: Drop[]; downSince: number | null }) {
   const [copied, setCopied] = useState(false);
 
   const copy = async () => {
-    const text = ["internet drops", ...drops.map((d) => `${when(d.at)}: down for ${length(d.seconds)}`)].join("\n");
+    const text = ["internet drops", ...drops.map((d) => `${when(d.at)}: down for ${length(d.seconds)}${side(d)}`)].join("\n");
     await call("copy_text", { text });
     setCopied(true);
     setTimeout(() => setCopied(false), 2000);
@@ -26,7 +28,10 @@ export default function DropsCard({ drops, downSince }: { drops: Drop[]; downSin
         <>
           {drops.slice(0, 8).map((d) => (
             <p key={d.at}>
-              {when(d.at)} <span className="muted">down for {length(d.seconds)}</span>
+              {when(d.at)} <span className="muted">
+                down for {length(d.seconds)}
+                {side(d)}
+              </span>
             </p>
           ))}
           <div className="toolbar">

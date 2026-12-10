@@ -10,6 +10,7 @@ export const PAGES = [
   { id: "storage", title: "storage", group: "tools", icon: "M4 5h16v6H4zM4 13h16v6H4zM7 8h.01M7 16h.01" },
   { id: "startup", title: "startup apps", group: "tools", icon: "M12 3v8M7 6a8 8 0 1 0 10 0" },
   { id: "apps", title: "apps", group: "tools", icon: "M4 4h7v7H4zM13 4h7v7h-7zM4 13h7v7H4zM13 13h7v7h-7z" },
+  { id: "tools", title: "converters", group: "tools", icon: "M4 8h13l-3-3M20 16H7l3 3" },
   { id: "settings", title: "settings", group: "", icon: "M4 8h9M17 8h3M4 16h3M11 16h9M15 5.5v5M9 13.5v5" },
 ] as const;
 

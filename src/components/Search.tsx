@@ -1,16 +1,19 @@
 import { useEffect, useState } from "react";
 import { call, type InstalledApp, type Sample } from "../lib/api";
+import { answer } from "../lib/convert";
 import { PAGES, type PageId } from "../lib/pages";
 
 interface Hit {
   label: string;
   kind: string;
   page: PageId;
+  bed?: boolean;
+  copy?: string;
   find?: string;
 }
 
 /** ctrl+k: jump to a page, a running process or an installed app. */
-export default function Search({ sample, pick, close }: { sample: Sample | null; pick: (page: PageId, find?: string) => void; close: () => void }) {
+export default function Search({ sample, pick, close, sleep }: { sample: Sample | null; pick: (page: PageId, find?: string) => void; close: () => void; sleep: () => void }) {
   const [query, setQuery] = useState("");
   const [index, setIndex] = useState(0);
   const [apps, setApps] = useState<InstalledApp[]>([]);
@@ -21,7 +24,10 @@ export default function Search({ sample, pick, close }: { sample: Sample | null;
   const q = query.trim().toLowerCase();
   const match = (s: string) => s.toLowerCase().includes(q);
   const running = [...new Set((sample?.processes ?? []).map((p) => p.name))];
+  const result = answer(query);
   const hits: Hit[] = [
+    ...(result ? [{ label: `= ${result}`, kind: "enter to copy", page: "overview" as const, copy: result }] : []),
+    ...(["bed", "sleep", "nap"].includes(q) ? [{ label: "go to bed", kind: "shh", page: "overview" as const, bed: true }] : []),
     ...PAGES.filter((p) => match(p.title)).map((p) => ({ label: p.title, kind: "page", page: p.id })),
     ...(q
       ? [
@@ -33,7 +39,9 @@ export default function Search({ sample, pick, close }: { sample: Sample | null;
 
   const choose = (hit?: Hit) => {
     if (!hit) return;
-    pick(hit.page, hit.find);
+    if (hit.copy) call("copy_text", { text: hit.copy }).catch(() => {});
+    else if (hit.bed) sleep();
+    else pick(hit.page, hit.find);
     close();
   };
 
@@ -43,7 +51,7 @@ export default function Search({ sample, pick, close }: { sample: Sample | null;
         <input
           autoFocus
           type="search"
-          placeholder="search pages, processes and apps"
+          placeholder="search, or type 5 km to mi"
           value={query}
           onChange={(e) => {
             setQuery(e.target.value);

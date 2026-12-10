@@ -228,3 +228,26 @@ html[data-menu] body { background: transparent; overflow: hidden; }
 @keyframes intro-ring { from { opacity: 0.8; transform: scale(0.8); } to { opacity: 0; transform: scale(2.2); } }
 @keyframes intro-name { from { opacity: 0; transform: translateY(10px); letter-spacing: 0.2em; } to { opacity: 1; transform: none; letter-spacing: normal; } }
 @keyframes intro-out { to { opacity: 0; transform: scale(1.06); } }
+
+/* the hidden bed */
+.bed { position: fixed; inset: 0; z-index: 90; display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 6px; background: linear-gradient(#0b0b1c, #1b1840); color: #e9e7f5; }
+.bed svg { width: min(520px, 86vw); max-height: 65vh; }
+.bed p { margin: 0; font-size: 22px; font-weight: 700; }
+.bed span { opacity: 0.55; }
+.bed text { fill: #e9e7f5; font-weight: 700; }
+@media (prefers-reduced-motion: no-preference) {
+  .bed .zzz { animation: zzz 2.4s ease-in-out infinite both; }
+  .bed .twinkle { animation: pulse 3s ease-in-out infinite; }
+}
+@keyframes zzz { 0% { opacity: 0; transform: translateY(8px); } 40% { opacity: 1; } 100% { opacity: 0; transform: translateY(-12px); } }
+
+/* tools page */
+input[type="text"] { font: inherit; color: inherit; width: 320px; max-width: 100%; padding: 7px 15px; border: 1px solid var(--line); border-radius: 999px; background: var(--bg); }
+.dropzone { display: flex; justify-content: center; padding: 26px; border: 2px dashed var(--line); border-radius: 14px; color: var(--muted); cursor: pointer; }
+.dropzone[data-over="true"], .dropzone:hover { border-color: var(--accent); color: var(--text); }
+.dropzone input { display: none; }
+.toolbar.gap { margin-top: 12px; }
+.result { margin-top: 10px; }
+.mono { font-family: Consolas, monospace; overflow-wrap: anywhere; }
+.qr { display: block; width: 220px; height: 220px; margin: 14px 0; border-radius: 10px; image-rendering: pixelated; }
+.qr[hidden] { display: none; }

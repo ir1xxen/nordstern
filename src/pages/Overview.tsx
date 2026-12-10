@@ -8,10 +8,13 @@ import { call, type Checkup } from "../lib/api";
 import { findings } from "../lib/health";
 import { verdict, type Fix } from "../lib/verdict";
 import { bytes, duration, rate } from "../lib/format";
+import { forecast } from "../lib/space";
+import RecapCard from "../components/RecapCard";
+import type { Recap } from "../hooks/useWatch";
 
-type Props = { readings: Readings; checkup: Checkup; drops: Drop[]; go: (page: "health" | "processes" | "network" | "storage") => void; shrink: () => void };
+type Props = { readings: Readings; checkup: Checkup; drops: Drop[]; go: (page: "health" | "processes" | "network" | "storage") => void; shrink: () => void; recap: Recap | null };
 
-export default function Overview({ readings, checkup, drops, go, shrink }: Props) {
+export default function Overview({ readings, checkup, drops, go, shrink, recap }: Props) {
   const { sample, cpu, memory, down, latency } = readings;
   if (!sample) return <p className="muted">reading your system…</p>;
 
@@ -70,6 +73,7 @@ export default function Overview({ readings, checkup, drops, go, shrink }: Props
         ]}
       />
 
+      <RecapCard recap={recap} />
       <SlowCheck readings={readings} />
       <PlayCheck readings={readings} checkup={checkup} />
 
@@ -102,6 +106,7 @@ export default function Overview({ readings, checkup, drops, go, shrink }: Props
             </div>
             <span className="muted">
               {bytes(d.free)} free of {bytes(d.total)}
+              {forecast(d) && `, ${forecast(d)}`}
             </span>
           </div>
         ))}

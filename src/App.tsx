@@ -14,6 +14,7 @@ import PcInfo from "./pages/PcInfo";
 import { useAlerts } from "./hooks/useAlerts";
 import { call } from "./lib/api";
 import Apps from "./pages/Apps";
+import Tools from "./pages/Tools";
 import Health from "./pages/Health";
 import History from "./pages/History";
 import { useHistory } from "./hooks/useHistory";
@@ -25,6 +26,8 @@ import { useCheckup } from "./hooks/useCheckup";
 import { Icon, PAGES, type PageId } from "./lib/pages";
 import { loadSmall, saveSmall } from "./lib/small";
 import { useScale } from "./hooks/useScale";
+import Bed from "./components/Bed";
+import { useWatch } from "./hooks/useWatch";
 import Intro from "./components/Intro";
 import { useIntro } from "./hooks/useIntro";
 import { useTray } from "./hooks/useTray";
@@ -49,6 +52,8 @@ export default function App() {
   useAlerts(readings, look.tray);
   const history = useHistory(readings);
   const outages = useDrops(readings.latency);
+  const recap = useWatch(readings, outages.drops, look.tray);
+  const [asleep, setAsleep] = useState(false);
   const checkup = useCheckup();
   const [small, setSmall] = useState(loadSmall);
   useEffect(() => saveSmall(small), [small]);
@@ -117,7 +122,8 @@ export default function App() {
     <div className="shell">
       {intro.show && !compact && <Intro done={intro.done} />}
       {compact ? <Compact readings={readings} small={small} leave={leave} /> : <TitleBar title="Nordstern" />}
-      {searching && !compact && <Search sample={readings.sample} pick={go} close={() => setSearching(false)} />}
+      {searching && !compact && <Search sample={readings.sample} pick={go} close={() => setSearching(false)} sleep={() => setAsleep(true)} />}
+      {asleep && !compact && <Bed wake={() => setAsleep(false)} />}
       {/* only hidden in the small view, so scans and searches carry on */}
       <div className="body" hidden={compact}>
         <nav aria-label="pages">
@@ -127,7 +133,7 @@ export default function App() {
           {PAGES.map((p, i) => (
             <Fragment key={p.id}>
               {p.group && p.group !== PAGES[i - 1]?.group && <span className="group">{p.group}</span>}
-              <button className={p.group ? "" : "last"} aria-current={page === p.id ? "page" : undefined} title={p.id === "settings" ? "ctrl+," : `ctrl+${(i + 1) % 10}`} onClick={() => go(p.id)}>
+              <button className={p.group ? "" : "last"} aria-current={page === p.id ? "page" : undefined} title={p.id === "settings" ? "ctrl+," : i < 10 ? `ctrl+${(i + 1) % 10}` : undefined} onClick={() => go(p.id)}>
                 <Icon path={p.icon} />
                 {p.title}
               </button>
@@ -141,7 +147,7 @@ export default function App() {
         </nav>
         <main>
           {readings.error && <p role="alert">could not read system information: {readings.error}</p>}
-          {view("overview", <Overview readings={readings} checkup={checkup.data} drops={outages.drops} go={go} shrink={enter} />)}
+          {view("overview", <Overview readings={readings} checkup={checkup.data} drops={outages.drops} go={go} shrink={enter} recap={recap} />)}
           {view("health", <Health checkup={checkup} />)}
           {view("processes", <Processes sample={readings.sample} find={page === "processes" ? find : undefined} />)}
           {/* mounted on demand so the port list is fresh each visit */}
@@ -152,6 +158,7 @@ export default function App() {
           {page === "apps" && view("apps", <Apps find={find} />)}
           {page === "history" && view("history", <History history={history} />)}
           {page === "pc" && view("pc", <PcInfo />)}
+          {view("tools", <Tools />)}
           {view("settings", <Settings look={look} setLook={setLook} updater={updater} small={small} setSmall={setSmall} openSmall={enter} hotkeyError={hotkeyError} playIntro={intro.play} />)}
         </main>
       </div>
