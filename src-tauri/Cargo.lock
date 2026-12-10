@@ -2415,7 +2415,7 @@ dependencies = [
 
 [[package]]
 name = "nova-dynamics-terminal"
-version = "0.4.1"
+version = "0.5.0"
 dependencies = [
  "arboard",
  "base64 0.22.1",
