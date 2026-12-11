@@ -1,0 +1,30 @@
+# Maintainer: ir1xxen
+pkgname=nordstern-bin
+_pkgname=nordstern
+pkgver=0.5.1
+pkgrel=1
+pkgdesc="Find out why your PC is slow: stats, health, internet speed and drops"
+arch=('x86_64')
+url="https://github.com/ir1xxen/nordstern"
+license=('MIT')
+depends=('webkit2gtk-4.1' 'gtk3' 'libayatana-appindicator')
+optdepends=('networkmanager: Wi-Fi name, signal and saved password'
+            'pciutils: graphics card name'
+            'xdg-utils: open folders from the app'
+            'nvidia-utils: NVIDIA graphics card temperature')
+provides=("$_pkgname")
+conflicts=("$_pkgname")
+options=('!strip')
+source=("$_pkgname-$pkgver.deb::$url/releases/download/v$pkgver/Nordstern_${pkgver}_amd64.deb"
+        "LICENSE-$pkgver::https://raw.githubusercontent.com/ir1xxen/$_pkgname/v$pkgver/LICENSE")
+noextract=("$_pkgname-$pkgver.deb")
+sha256sums=('f65ddcbaf0e4417262bab5cb010218d760fcd741fba48d8f007ecf504c506ff9'
+            'ef3ccbbdc979c1decedc5531852d44216fdcf4975489ff0eb64ad0986fc53f45')
+
+package() {
+  # the deb is an ar archive with the files inside data.tar
+  bsdtar -xOf "$srcdir/$_pkgname-$pkgver.deb" 'data.tar*' | bsdtar -xf - -C "$pkgdir"
+  # a shorter name to type in a terminal
+  ln -s nova-dynamics-terminal "$pkgdir/usr/bin/nordstern"
+  install -Dm644 "$srcdir/LICENSE-$pkgver" "$pkgdir/usr/share/licenses/$pkgname/LICENSE"
+}

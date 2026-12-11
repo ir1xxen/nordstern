@@ -1,0 +1,24 @@
+pkgbase = nordstern-bin
+	pkgdesc = Find out why your PC is slow: stats, health, internet speed and drops
+	pkgver = 0.5.1
+	pkgrel = 1
+	url = https://github.com/ir1xxen/nordstern
+	arch = x86_64
+	license = MIT
+	depends = webkit2gtk-4.1
+	depends = gtk3
+	depends = libayatana-appindicator
+	optdepends = networkmanager: Wi-Fi name, signal and saved password
+	optdepends = pciutils: graphics card name
+	optdepends = xdg-utils: open folders from the app
+	optdepends = nvidia-utils: NVIDIA graphics card temperature
+	provides = nordstern
+	conflicts = nordstern
+	noextract = nordstern-0.5.1.deb
+	options = !strip
+	source = nordstern-0.5.1.deb::https://github.com/ir1xxen/nordstern/releases/download/v0.5.1/Nordstern_0.5.1_amd64.deb
+	source = LICENSE-0.5.1::https://raw.githubusercontent.com/ir1xxen/nordstern/v0.5.1/LICENSE
+	sha256sums = f65ddcbaf0e4417262bab5cb010218d760fcd741fba48d8f007ecf504c506ff9
+	sha256sums = ef3ccbbdc979c1decedc5531852d44216fdcf4975489ff0eb64ad0986fc53f45
+
+pkgname = nordstern-bin
