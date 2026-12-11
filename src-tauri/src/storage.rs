@@ -103,7 +103,18 @@ pub fn open_folder(path: String) -> Result<(), String> {
     if !Path::new(&path).is_dir() {
         return Err("not a folder".into());
     }
-    std::process::Command::new("explorer").arg(path).spawn().map_err(|e| e.to_string())?;
+    #[cfg(windows)]
+    let opener = "explorer";
+    #[cfg(not(windows))]
+    let opener = "xdg-open";
+    let child = std::process::Command::new(opener).arg(path).spawn().map_err(|e| e.to_string())?;
+    #[cfg(not(windows))]
+    std::thread::spawn(move || {
+        let mut child = child;
+        let _ = child.wait();
+    });
+    #[cfg(windows)]
+    drop(child);
     Ok(())
 }
 

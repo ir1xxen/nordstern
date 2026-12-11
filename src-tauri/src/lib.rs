@@ -3,6 +3,7 @@ mod autoruns;
 mod backup;
 mod checkup;
 mod clipboard;
+mod desktop;
 mod gpu;
 mod hotkey;
 mod menu;

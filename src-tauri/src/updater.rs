@@ -74,7 +74,8 @@ fn verify(data: &[u8], signature: &str, public_key: &str, file_name: &str) -> Re
 fn check() -> Result<Status, String> {
     let status = |state, version| Ok(Status { state, version });
     let cfg: Config = serde_json::from_str(CONFIG).map_err(|e| format!("update.json: {e}"))?;
-    if cfg!(debug_assertions) || cfg.repo.is_empty() || cfg.public_key.is_empty() {
+    // only the portable Windows exe replaces itself; on Linux the package manager or AppImage update does it
+    if cfg!(debug_assertions) || !cfg!(windows) || cfg.repo.is_empty() || cfg.public_key.is_empty() {
         return status("disabled", None);
     }
 

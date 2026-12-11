@@ -12,6 +12,7 @@ pub struct Wifi {
 }
 
 /// Text between `<tag>` and `</tag>`, with XML escapes undone.
+#[cfg_attr(not(windows), allow(dead_code))]
 fn tag(xml: &str, name: &str) -> Option<String> {
     let start = xml.find(&format!("<{name}>"))? + name.len() + 2;
     let end = start + xml[start..].find(&format!("</{name}>"))?;
@@ -135,11 +136,61 @@ mod imp {
 
 #[cfg(not(windows))]
 mod imp {
-    pub fn current() -> Option<super::Wifi> {
-        None
+    //! Asks NetworkManager (`nmcli`), which most desktop distros use. Without it there is
+    //! simply no Wi-Fi reading.
+    use super::Wifi;
+    use std::process::Command;
+
+    /// Splits one line of `nmcli -t` output; colons inside a value are escaped as `\:`.
+    pub fn split(line: &str) -> Vec<String> {
+        let mut out = vec![String::new()];
+        let mut chars = line.chars();
+        while let Some(c) = chars.next() {
+            match c {
+                '\\' => out.last_mut().unwrap().extend(chars.next()),
+                ':' => out.push(String::new()),
+                c => out.last_mut().unwrap().push(c),
+            }
+        }
+        out
     }
+
+    fn nmcli(args: &[&str]) -> Option<String> {
+        let out = Command::new("nmcli").args(args).output().ok()?;
+        out.status.success().then(|| String::from_utf8_lossy(&out.stdout).into_owned())
+    }
+
+    pub fn current() -> Option<Wifi> {
+        let text = nmcli(&["-t", "-f", "ACTIVE,SSID,SIGNAL,CHAN,RATE", "device", "wifi", "list", "--rescan", "no"])?;
+        let fields = text.lines().map(split).find(|f| f.len() >= 5 && f[0] == "yes")?;
+        Some(Wifi {
+            name: fields[1].clone(),
+            signal: fields[2].parse().unwrap_or(0),
+            channel: fields[3].parse().ok(),
+            // "270 Mbit/s"
+            mbps: fields[4].split_whitespace().next().and_then(|n| n.parse().ok()).unwrap_or(0),
+        })
+    }
+
     pub fn password() -> Result<String, String> {
-        Err("only available on windows".into())
+        let name = current().ok_or("not connected to wi-fi")?.name;
+        // the saved connection is usually named after the network
+        let text = nmcli(&["-s", "-g", "802-11-wireless-security.psk", "connection", "show", "id", &name])
+            .ok_or("couldn't read the saved password. it may need your permission")?;
+        let password = text.trim_end_matches('\n');
+        if password.is_empty() {
+            Err("this network has no saved password".into())
+        } else {
+            Ok(password.to_string())
+        }
+    }
+
+    #[cfg(test)]
+    mod tests {
+        #[test]
+        fn splits_escaped_colons() {
+            assert_eq!(super::split(r"yes:My\:Net:80:6:270 Mbit/s"), ["yes", "My:Net", "80", "6", "270 Mbit/s"]);
+        }
     }
 }
 

@@ -107,8 +107,50 @@ mod imp {
 
 #[cfg(not(windows))]
 mod imp {
+    use super::Gpu;
+
+    /// NVIDIA's own driver doesn't expose a sensor file, its tool is the way to ask.
+    fn nvidia() -> Vec<Gpu> {
+        let Ok(out) = std::process::Command::new("nvidia-smi")
+            .args(["--query-gpu=name,temperature.gpu", "--format=csv,noheader,nounits"])
+            .output()
+        else {
+            return Vec::new();
+        };
+        String::from_utf8_lossy(&out.stdout)
+            .lines()
+            .filter_map(|line| {
+                let (name, celsius) = line.rsplit_once(',')?;
+                Some(Gpu { name: name.trim().to_string(), celsius: celsius.trim().parse().ok()? })
+            })
+            .collect()
+    }
+
+    /// amdgpu, nouveau and intel cards publish a temperature next to their drm device.
+    fn hwmon() -> Vec<Gpu> {
+        let Ok(cards) = std::fs::read_dir("/sys/class/drm") else { return Vec::new() };
+        let mut out = Vec::new();
+        for card in cards.flatten() {
+            let file = card.file_name().to_string_lossy().into_owned();
+            // "card0" is a card, "card0-HDMI-A-1" is one of its ports
+            if !file.starts_with("card") || file.contains('-') {
+                continue;
+            }
+            let Ok(sensors) = std::fs::read_dir(card.path().join("device/hwmon")) else { continue };
+            for sensor in sensors.flatten() {
+                let read = |name: &str| std::fs::read_to_string(sensor.path().join(name)).unwrap_or_default().trim().to_string();
+                if let Ok(milli) = read("temp1_input").parse::<f32>() {
+                    out.push(Gpu { name: read("name"), celsius: milli / 1000.0 });
+                }
+            }
+        }
+        out
+    }
+
     pub fn read() -> Vec<super::Gpu> {
-        Vec::new()
+        let mut out = nvidia();
+        out.extend(hwmon());
+        out
     }
 }
 

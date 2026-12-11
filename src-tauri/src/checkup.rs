@@ -3,6 +3,7 @@
 
 use serde_json::Value;
 
+#[cfg(windows)]
 const SCRIPT: &str = r#"
 $ErrorActionPreference = 'Stop'
 [Console]::OutputEncoding = [Text.Encoding]::UTF8
@@ -71,7 +72,7 @@ pub fn checkup(part: String) -> Result<Value, String> {
 #[cfg(not(windows))]
 #[tauri::command(async)]
 pub fn checkup(_part: String) -> Result<Value, String> {
-    Err("only available on windows".into())
+    Err("the checkup isn't available on this system yet".into())
 }
 
 #[cfg(all(test, windows))]

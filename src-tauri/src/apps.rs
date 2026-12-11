@@ -40,7 +40,48 @@ fn list() -> Vec<App> {
 
 #[cfg(not(windows))]
 fn list() -> Vec<App> {
-    Vec::new()
+    // every app with a menu entry; Linux has no common record of installed size
+    use crate::desktop;
+    let mut dirs = vec![
+        std::path::PathBuf::from("/usr/share/applications"),
+        std::path::PathBuf::from("/var/lib/flatpak/exports/share/applications"),
+        std::path::PathBuf::from("/var/lib/snapd/desktop/applications"),
+    ];
+    if let Some(home) = desktop::home() {
+        dirs.push(home.join(".local/share/applications"));
+        dirs.push(home.join(".local/share/flatpak/exports/share/applications"));
+    }
+    let mut out: Vec<App> = Vec::new();
+    for dir in dirs {
+        let Ok(read) = std::fs::read_dir(dir) else { continue };
+        for entry in read.flatten() {
+            let Ok(content) = std::fs::read_to_string(entry.path()) else { continue };
+            if desktop::field(&content, "Type").as_deref() != Some("Application") || desktop::is_true(&content, "NoDisplay") || desktop::is_true(&content, "Hidden") {
+                continue;
+            }
+            let Some(name) = desktop::field(&content, "Name").filter(|n| !n.is_empty()) else { continue };
+            out.push(App { name, publisher: String::new(), size: None });
+        }
+    }
+    out.sort_by_key(|a| a.name.to_lowercase());
+    out.dedup_by(|a, b| a.name == b.name);
+    out
+}
+
+/// Starts the first of these programs that exists, so it works on whichever desktop is installed.
+#[cfg(not(windows))]
+fn open_first(options: &[&[&str]]) -> Result<(), String> {
+    for option in options {
+        if let Ok(child) = std::process::Command::new(option[0]).args(&option[1..]).spawn() {
+            // reaped in the background so it never lingers as a zombie
+            std::thread::spawn(move || {
+                let mut child = child;
+                let _ = child.wait();
+            });
+            return Ok(());
+        }
+    }
+    Err("couldn't find a settings app for this desktop".into())
 }
 
 #[tauri::command(async)]
@@ -50,23 +91,36 @@ pub fn installed_apps() -> Vec<App> {
 
 #[tauri::command]
 pub fn open_uninstall_settings() -> Result<(), String> {
-    std::process::Command::new("explorer")
+    #[cfg(windows)]
+    return std::process::Command::new("explorer")
         .arg("ms-settings:appsfeatures")
         .spawn()
         .map(|_| ())
-        .map_err(|e| e.to_string())
+        .map_err(|e| e.to_string());
+    #[cfg(not(windows))]
+    open_first(&[&["gnome-software"], &["plasma-discover"], &["pamac-manager"], &["xdg-open", "appstream://"]])
 }
 
 /// Opens one of a few windows settings screens; nothing else can be passed through.
 #[tauri::command]
 pub fn open_settings(page: String) -> Result<(), String> {
-    let target = match page.as_str() {
-        "updates" => "ms-settings:windowsupdate",
-        "security" => "windowsdefender:",
-        "network" => "ms-settings:network-status",
-        _ => return Err("unknown settings page".into()),
-    };
-    std::process::Command::new("explorer").arg(target).spawn().map(|_| ()).map_err(|e| e.to_string())
+    #[cfg(windows)]
+    {
+        let target = match page.as_str() {
+            "updates" => "ms-settings:windowsupdate",
+            "security" => "windowsdefender:",
+            "network" => "ms-settings:network-status",
+            _ => return Err("unknown settings page".into()),
+        };
+        std::process::Command::new("explorer").arg(target).spawn().map(|_| ()).map_err(|e| e.to_string())
+    }
+    #[cfg(not(windows))]
+    match page.as_str() {
+        "updates" => open_first(&[&["gnome-software", "--mode=updates"], &["plasma-discover", "--mode", "update"], &["pamac-manager"]]),
+        "network" => open_first(&[&["gnome-control-center", "network"], &["systemsettings", "kcm_networkmanagement"], &["nm-connection-editor"]]),
+        "security" => Err("linux has no single security page".into()),
+        _ => Err("unknown settings page".into()),
+    }
 }
 
 #[cfg(all(test, windows))]

@@ -104,6 +104,7 @@ fn bios_value(name: &str) -> String {
 }
 
 /// Reads the memory sticks (type 17 records) out of the SMBIOS table. Serial numbers are skipped.
+#[cfg_attr(not(windows), allow(dead_code))]
 fn parse_ram(table: &[u8]) -> Ram {
     let mut ram = Ram::default();
     let mut at = 0;
@@ -178,6 +179,7 @@ fn screens() -> Vec<String> {
 }
 
 /// First number inside `<tag>…</tag>`.
+#[cfg_attr(not(windows), allow(dead_code))]
 fn tag(xml: &str, name: &str) -> Option<u64> {
     let start = xml.find(&format!("<{name}>"))? + name.len() + 2;
     let end = start + xml[start..].find('<')?;
@@ -203,28 +205,97 @@ fn battery() -> Option<Battery> {
     (design > 0 && full > 0).then_some(Battery { design, full })
 }
 
+// Everything below reads Linux's own files (/sys, /proc) and a few standard tools. On other
+// systems the paths and tools don't exist, so each answer is simply empty.
+
+#[cfg(not(windows))]
+fn read(path: impl AsRef<std::path::Path>) -> String {
+    std::fs::read_to_string(path).map(|s| s.trim().to_string()).unwrap_or_default()
+}
+
+/// Text inside the first `[...]`.
+#[cfg(not(windows))]
+fn bracket(text: &str) -> Option<&str> {
+    text.split_once('[')?.1.split_once(']').map(|(inner, _)| inner)
+}
+
 #[cfg(not(windows))]
 fn graphics() -> Vec<String> {
-    Vec::new()
+    // `lspci -mm` quotes each field: slot "class" "vendor" "device" ...
+    let Ok(out) = std::process::Command::new("lspci").arg("-mm").output() else { return Vec::new() };
+    let mut cards: Vec<String> = String::from_utf8_lossy(&out.stdout)
+        .lines()
+        .filter_map(|line| {
+            let fields: Vec<&str> = line.split('"').skip(1).step_by(2).collect();
+            let [class, vendor, device, ..] = fields[..] else { return None };
+            let is_card = ["VGA", "3D controller", "Display controller"].iter().any(|c| class.contains(c));
+            // "Navi 21 [Radeon RX 6800]" -> "AMD Radeon RX 6800": the marketing name is in the brackets
+            let brand = bracket(vendor).map(|b| b.split('/').next().unwrap_or(b)).unwrap_or_else(|| vendor.split_whitespace().next().unwrap_or(vendor));
+            let model = bracket(device).unwrap_or(device);
+            is_card.then(|| format!("{brand} {model}"))
+        })
+        .collect();
+    cards.sort();
+    cards.dedup();
+    cards
 }
+
 #[cfg(not(windows))]
 fn model() -> String {
-    String::new()
+    let (vendor, name) = (read("/sys/class/dmi/id/sys_vendor"), read("/sys/class/dmi/id/product_name"));
+    if name.contains(&vendor) { name } else { format!("{vendor} {name}") }
 }
+
 #[cfg(not(windows))]
-fn bios_value(_: &str) -> String {
-    String::new()
+fn bios_value(key: &str) -> String {
+    let file = match key {
+        "BaseBoardManufacturer" => "board_vendor",
+        "BaseBoardProduct" => "board_name",
+        "BIOSVersion" => "bios_version",
+        "BIOSReleaseDate" => "bios_date",
+        _ => return String::new(),
+    };
+    read(format!("/sys/class/dmi/id/{file}"))
 }
+
+/// Memory type and slots need root (dmidecode), so Linux leaves them unknown.
 #[cfg(not(windows))]
 fn ram() -> Ram {
     Ram::default()
 }
+
 #[cfg(not(windows))]
 fn screens() -> Vec<String> {
-    Vec::new()
+    let Ok(cards) = std::fs::read_dir("/sys/class/drm") else { return Vec::new() };
+    let mut out: Vec<String> = cards
+        .flatten()
+        .filter(|c| read(c.path().join("status")) == "connected")
+        // the first mode listed is the one the screen prefers
+        .filter_map(|c| read(c.path().join("modes")).lines().next().map(|m| m.replace('x', " × ")))
+        .collect();
+    out.sort();
+    out
 }
+
 #[cfg(not(windows))]
 fn battery() -> Option<Battery> {
+    let entries = std::fs::read_dir("/sys/class/power_supply").ok()?;
+    for entry in entries.flatten() {
+        let dir = entry.path();
+        if read(dir.join("type")) != "Battery" {
+            continue;
+        }
+        let num = |name: &str| read(dir.join(name)).parse::<u64>().ok().filter(|&n| n > 0);
+        // energy is in µWh; some batteries report charge in µAh instead
+        let (design, full) = match (num("energy_full_design"), num("energy_full")) {
+            (Some(d), Some(f)) => (d / 1000, f / 1000),
+            _ => {
+                let volts = num("voltage_min_design")?;
+                (num("charge_full_design")? * volts / 1_000_000_000, num("charge_full")? * volts / 1_000_000_000)
+            }
+        };
+        return Some(Battery { design, full });
+    }
     None
 }
 
@@ -235,7 +306,13 @@ pub fn specs() -> Specs {
             .with_cpu(CpuRefreshKind::everything())
             .with_memory(MemoryRefreshKind::everything()),
     );
-    let disks = Disks::new_with_refreshed_list();
+    let all = Disks::new_with_refreshed_list();
+    let mut disks: Vec<_> = all.iter().collect();
+    // subvolumes and bind mounts list one device several times (not on Windows, where names are labels)
+    if !cfg!(windows) {
+        let mut seen = std::collections::HashSet::new();
+        disks.retain(|d| d.name().is_empty() || seen.insert((d.name().to_owned(), d.total_space())));
+    }
     Specs {
         board: format!("{} {}", bios_value("BaseBoardManufacturer"), bios_value("BaseBoardProduct")).trim().to_string(),
         bios: format!("{} {}", bios_value("BIOSVersion"), bios_value("BIOSReleaseDate")).trim().to_string(),

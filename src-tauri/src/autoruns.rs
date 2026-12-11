@@ -94,11 +94,78 @@ mod imp {
 
 #[cfg(not(windows))]
 mod imp {
-    pub fn list() -> Vec<super::StartupItem> {
-        Vec::new()
+    //! XDG autostart entries. Switching one off sets the flag desktop settings tools use, so
+    //! the file stays and can be switched back on from either place.
+    use super::StartupItem;
+    use crate::desktop;
+    use std::path::{Path, PathBuf};
+
+    fn read_dir(out: &mut Vec<StartupItem>, dir: &Path, source: &'static str, editable: bool) {
+        let Ok(read) = std::fs::read_dir(dir) else { return };
+        for entry in read.flatten() {
+            let name = entry.file_name().to_string_lossy().into_owned();
+            if !name.ends_with(".desktop") {
+                continue;
+            }
+            let Ok(content) = std::fs::read_to_string(entry.path()) else { continue };
+            let command = desktop::field(&content, "Exec").unwrap_or_default();
+            let enabled = !desktop::is_true(&content, "Hidden") && !desktop::field(&content, "X-GNOME-Autostart-enabled").is_some_and(|v| v.eq_ignore_ascii_case("false"));
+            out.push(StartupItem { source, name, command, enabled, editable });
+        }
     }
-    pub fn set(_: &str, _: &str, _: bool) -> Result<(), String> {
-        Err("only available on windows".into())
+
+    pub fn list() -> Vec<StartupItem> {
+        let mut out = Vec::new();
+        let user = desktop::autostart_dir();
+        if let Some(dir) = &user {
+            read_dir(&mut out, dir, "user-autostart", true);
+        }
+        // a system entry the user has their own copy of is already listed above
+        let mut system = Vec::new();
+        read_dir(&mut system, Path::new("/etc/xdg/autostart"), "machine-autostart", false);
+        system.retain(|s| !out.iter().any(|u| u.name == s.name));
+        out.extend(system);
+        out.sort_by_key(|i| i.name.to_lowercase());
+        out
+    }
+
+    pub fn set(source: &str, name: &str, on: bool) -> Result<(), String> {
+        if source != "user-autostart" {
+            return Err("that one belongs to the whole system. change it with your desktop's startup settings".into());
+        }
+        // `name` must be a plain file name, never a path
+        if name.contains('/') || !name.ends_with(".desktop") {
+            return Err("that entry no longer exists".into());
+        }
+        let path: PathBuf = desktop::autostart_dir().ok_or("couldn't find your config folder")?.join(name);
+        let content = std::fs::read_to_string(&path).map_err(|_| "that entry no longer exists".to_string())?;
+        let mut lines: Vec<String> = Vec::new();
+        let mut inside = false;
+        let mut placed = false;
+        for line in content.lines() {
+            let t = line.trim();
+            if t.starts_with('[') {
+                if inside && !placed {
+                    lines.push(format!("X-GNOME-Autostart-enabled={on}"));
+                    placed = true;
+                }
+                inside = t == "[Desktop Entry]";
+            }
+            let key = t.split('=').next().unwrap_or("").trim();
+            if inside && key == "Hidden" {
+                continue;
+            }
+            if inside && key == "X-GNOME-Autostart-enabled" {
+                lines.push(format!("X-GNOME-Autostart-enabled={on}"));
+                placed = true;
+                continue;
+            }
+            lines.push(line.to_string());
+        }
+        if !placed {
+            lines.push(format!("X-GNOME-Autostart-enabled={on}"));
+        }
+        std::fs::write(path, lines.join("\n") + "\n").map_err(|e| e.to_string())
     }
 }
 

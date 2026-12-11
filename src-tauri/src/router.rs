@@ -33,7 +33,24 @@ fn ask() -> &'static str {
 
 #[cfg(not(windows))]
 fn ask() -> &'static str {
-    "unknown"
+    use std::process::Command;
+    // `ip route get` prints "1.1.1.1 via <router> dev <card> ..."
+    let Ok(route) = Command::new("ip").args(["-4", "route", "get", "1.1.1.1"]).output() else { return "unknown" };
+    let text = String::from_utf8_lossy(&route.stdout);
+    if !route.status.success() || text.trim().is_empty() {
+        return "none";
+    }
+    let mut words = text.split_whitespace();
+    let Some(router) = words.by_ref().skip_while(|w| *w != "via").nth(1) else { return "unknown" };
+    // only an address is ever handed to ping
+    if router.parse::<std::net::Ipv4Addr>().is_err() {
+        return "unknown";
+    }
+    match Command::new("ping").args(["-c", "1", "-W", "1", router]).output() {
+        Ok(out) if out.status.success() => "ok",
+        Ok(out) if out.status.code() == Some(1) => "silent",
+        _ => "unknown",
+    }
 }
 
 #[tauri::command(async)]
