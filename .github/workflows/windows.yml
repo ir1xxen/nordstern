@@ -1,0 +1,41 @@
+# builds the windows exe on github's machine and keeps it as a download on the run page.
+# it does not sign anything and does not touch any release: signing needs the private key,
+# which stays on your own computer (see scripts/release.sh)
+name: windows
+
+on:
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  build:
+    runs-on: windows-latest
+    steps:
+      - uses: actions/checkout@v4
+
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 20
+          cache: npm
+
+      - uses: dtolnay/rust-toolchain@stable
+
+      - uses: Swatinem/rust-cache@v2
+        with:
+          workspaces: src-tauri
+
+      - run: npm ci
+
+      # the same script as on a pc: keeps folder names out of the exe and checks for them
+      - name: build
+        shell: pwsh
+        run: ./scripts/build.ps1
+
+      - uses: actions/upload-artifact@v4
+        with:
+          name: windows-exe
+          path: src-tauri/target/release/nova-dynamics-terminal.exe
+          if-no-files-found: error
+          retention-days: 14
