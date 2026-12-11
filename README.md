@@ -17,6 +17,13 @@ grab a file from [releases](https://github.com/ir1xxen/nordstern/releases/latest
 - **AppImage**, works on most distros, no install: `chmod +x Nordstern_*.AppImage` then run it. it needs `fuse2` (`libfuse2` on ubuntu)
 - **.deb** for debian and ubuntu: `sudo apt install ./Nordstern_*.deb`
 - **.rpm** for fedora and opensuse: `sudo dnf install ./Nordstern-*.rpm`
+- **arch**: no aur package yet, but this installs it the arch way (needs `base-devel`). it downloads the deb from releases and checks its checksum:
+
+  ```
+  mkdir nordstern && cd nordstern
+  curl -LO https://raw.githubusercontent.com/ir1xxen/nordstern/main/packaging/aur/PKGBUILD
+  makepkg -si
+  ```
 
 the linux version doesn't update itself yet, grab the new file from releases. it reads your pc through `/sys`, `lspci`, and `nmcli` for wi-fi. some parts (the health checkup, ram slots) are windows only for now
 
