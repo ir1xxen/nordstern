@@ -2,6 +2,10 @@
 
 windows app to check on your pc and internet
 
+**hello guys, linux port maybe coming**
+
+nordstern is windows only for now, a linux version is something we want to try. no date, no promises
+
 > use it at your own risk. it comes with no warranty, and we are not responsible for any damage, data loss, bans or other problems from using it
 
 ## get it
